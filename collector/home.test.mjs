@@ -136,4 +136,6 @@ test("Equal cheapest trips on different dates appear together without repeating 
  const picks=live.pick([first,duplicate,extra,second])
  assert.deepEqual(picks.map(x=>x.q.id),["first","second","longer"])
  assert.equal(picks[1].tag,"同樣最低")
+ const fewest=trip(pair,"fewest",4603,1,5)
+ assert.deepEqual(live.pick([first,extra,second,fewest]).map(x=>x.q.id),["first","second","fewest"])
 })

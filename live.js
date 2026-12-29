@@ -186,11 +186,11 @@ window.liveFares=(()=>{
         .sort((a,b)=>cost(a)-cost(b)||saving(b)-saving(a));
       push(middle[0],"平又慳假");
     }
-    push(leave[0],"最慳假");
-    // Equal-price weekends can be more useful than a costly alternative.
-    // Keep one different departure date when it needs no extra leave.
-    if(first.legs)push(price.find(q=>q.price===first.price&&q.p.leave===first.p.leave&&
+    // On phones both tied low fares should be visible together. Keep
+    // the last slot for the lowest leave option if it costs more.
+    if(first.legs&&result.length===1)push(price.find(q=>q.price===first.price&&q.p.leave===first.p.leave&&
       q.legs&&q.legs[0].date!==first.legs[0].date),"同樣最低");
+    push(leave[0],"最慳假");
     // For flexible dates, look for a meaningfully longer trip for a small
     // fare difference. Otherwise show a day flight or a work-ready return.
     const longer=price.filter(q=>!used(q)&&q.days>=first.days+2&&q.price<=first.price*1.2&&q.p.leave<=first.p.leave+2)
