@@ -219,14 +219,27 @@ async function checkout(p,d){
    fail("timeout")
  }finally{await t.close().catch(()=>{})}
 }
+// A new operator must have a matching full name and explicit IATA code
+// on the route's airline list. Never infer who operates from a prefix.
+export function listedOperator(name,listed){
+ const known=code(name)
+ if(known)return known
+ const names=listed.map(x=>compact(x).match(/^(.+?) \(([A-Z0-9]{2})\)$/)).filter(x=>x&&x[1]===compact(name))
+ return names.length===1?names[0][2]:""
+}
 export async function operating(context,d,i){
  const p=await context.newPage(),date=i?d.back:d.depart
  let step="route"
  try{
   await open(p,tables[i],"flightconnections.com")
-  const starting=await visible(p)
   step="airport"
-  if(!starting.includes(i?"from Tokyo (HND) to Hong Kong (HKG)":"from Hong Kong (HKG) to Tokyo (HND)"))fail("airport")
+  const route=i?"from Tokyo (HND) to Hong Kong (HKG)":"from Hong Kong (HKG) to Tokyo (HND)"
+  const opened=Date.now()
+  while(!(await visible(p)).includes(route)){
+   if(Date.now()-opened>9000)fail("airport")
+   await p.waitForTimeout(350)
+  }
+  const listed=await p.locator(".route-page-airlines .airline-schedule-button:visible").allInnerTexts()
   step="calendar"
   const cal=p.locator(".route-page-full-schedule .datepicker:visible").first()
   await cal.waitFor({timeout:11000})
@@ -244,13 +257,18 @@ export async function operating(context,d,i){
   step="panel"
   const panel=p.locator(".schedule-window:visible").first()
   await panel.waitFor({timeout:11500})
-  await p.waitForTimeout(620)
-  if(!host(p,"flightconnections.com")||!compact(await panel.innerText()).startsWith(calendarDate(date)+" "))fail("operator")
+  const dateShown=Date.now()
+  while(!compact(await panel.innerText()).startsWith(calendarDate(date)+" ")){
+   if(Date.now()-dateShown>4500)fail("operator")
+   await p.waitForTimeout(280)
+  }
+  if(!host(p,"flightconnections.com"))fail("operator")
+  await panel.locator(".schedule-table-body .schedule-table-row:visible").first().waitFor({timeout:4500})
   step="flights"
   const rows=await panel.locator(".schedule-table-body .schedule-table-row:visible").evaluateAll(es=>es.map(e=>["dep","des","airline","flightno"].map(field=>e.querySelector("."+field)?.innerText.trim())))
   const legs=rows.flatMap(([dep,arr,name,n])=>{
    if(!name||!dep||!arr||!n)return []
-   const l=makeLeg(d,i,n,code(name),dep,arr)
+   const l=makeLeg(d,i,n,listedOperator(name,listed),dep,arr)
    return l?[l]:[]
   })
   if(!legs.length)fail("operator")
@@ -337,7 +355,9 @@ export function carrierOptions(list,d,op,calendar=[],now=Date.now()){
    day.checked<=now&&now-day.checked<86400000)?.rows.filter(leg=>leg.op===op))
  if(!days.every(rows=>rows?.length))return same
  const scheduled=same.filter(item=>days.every((rows,i)=>rows.some(leg=>leg.dep===item.times[2*i]&&leg.arr===item.times[2*i+1])))
- return scheduled.length?scheduled:same
+ // An unfiltered list can contain only marketed codeshare times. Try
+ // the airline-only list before rejecting the operator for these dates.
+ return scheduled
 }
 async function selectCarrier(page,d,op,unfiltered,calendar){
  const first=carrierOptions(unfiltered,d,op,calendar)[0]

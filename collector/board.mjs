@@ -1,19 +1,22 @@
 import {readFileSync,writeFileSync} from "node:fs"
 import {makeLeg,isPair} from "./browser.ts"
 import {sameLeg,validDate,localDay} from "./segments.ts"
+import {checkLog} from "./maintenance.mjs"
 const file=new URL("../schedule.js",import.meta.url)
 const expected=(item,keys)=>item&&Object.keys(item).sort().join(",")===keys.split(" ").sort().join(",")
 const guard=ok=>{if(!ok)throw Error("Unexpected calendar or reference price")}
 const time=n=>Number.isSafeInteger(n)&&n>0&&n<=Date.now()+60000
 const leg=(l,i,date)=>{
- guard(expected(l,"op number date arrive dep arr")&&l.date===date)
+ guard(expected(l,"op number date arrive dep arr")&&l.date===date&&Object.values(l).every(v=>typeof v==="string"))
  const v=makeLeg({depart:date,back:date},i,l.number,l.op,l.dep,l.arr)
  guard(v&&sameLeg(v,l))
 }
 export function checkBoard(data){
- guard(expected(data,"calendar offers")&&Array.isArray(data.calendar)&&Array.isArray(data.offers))
+ guard((expected(data,"calendar offers")||expected(data,"calendar offers log"))&&Array.isArray(data.calendar)&&Array.isArray(data.offers))
+ if(data.log!==undefined)checkLog(data.log)
+ guard(data.calendar.length<=260&&data.offers.length<=200&&new Set(data.calendar.map(x=>x.i+x.date)).size===data.calendar.length)
  for(const x of data.calendar){
-   guard(expected(x,"i date checked rows")&&[0,1].includes(x.i)&&validDate(x.date)&&time(x.checked)&&Array.isArray(x.rows)&&x.rows.length)
+   guard(expected(x,"i date checked rows")&&[0,1].includes(x.i)&&validDate(x.date)&&time(x.checked)&&Array.isArray(x.rows)&&x.rows.length&&x.rows.length<=40)
    x.rows.forEach(l=>leg(l,x.i,x.date))
  }
  for(const q of data.offers){
@@ -36,6 +39,8 @@ export function readBoard(){
 export function combine(board,calendar,offer){
  const now=Date.now()
  for(const row of calendar){
+   const current=board.calendar.find(x=>x.i===row.i&&x.date===row.date)
+   if(current?.checked>=row.checked)continue
    board.calendar=board.calendar.filter(x=>x.i!==row.i||x.date!==row.date)
    board.calendar.push(row)
  }

@@ -5,7 +5,9 @@ import {readFileSync} from "node:fs"
 import {setTimeout as pause} from "node:timers/promises"
 import {launch} from "./find.mjs"
 import {scan,validPairs} from "./scan.mjs"
-import {readBoard} from "./board.mjs"
+import {readBoard,combine} from "./board.mjs"
+import {previous} from "./publish.mjs"
+import {evidence} from "./evidence.mjs"
 const active=new Set(["waiting","retry","search","airline","flights","checkout","schedule"])
 export async function serve({open=launch,endpoint,keyFile,record}){
  const base=new URL(endpoint)
@@ -19,12 +21,16 @@ export async function serve({open=launch,endpoint,keyFile,record}){
   if(!res.ok)throw Error("Service "+res.status)
   return res.json()
  }
+ // Re-use only public timetable evidence for up to 18 hours. Earlier
+ // prices inform lane order, never the amount of a new result.
+ const board=readBoard()
+ let archive=previous()
  let done=false,runner
  const close=()=>{done=true;runner?.close().catch(()=>{})}
  process.once("SIGTERM",close);process.once("SIGINT",close)
  async function run(job){
   if(!validPairs(job.dates)||!/^[-a-f0-9]{36}$/.test(job.id)||Date.now()-job.started>65000)return
-  let result={rows:[]},busy=false,dirty=false,expired=false
+  let result={rows:[]},audit,busy=false,dirty=false,expired=false
   const flush=async()=>{
    if(busy||expired)return
    busy=true
@@ -46,7 +52,11 @@ export async function serve({open=launch,endpoint,keyFile,record}){
   console.log("started",job.dates.length,"public date pairs")
   try{
    runner=await open()
-   const outcome=await scan(runner,job.dates,readBoard().calendar,report)
+   archive=archive.filter(q=>Date.now()-q.observedAt<172800000).slice(0,512)
+   const outcome=await scan(runner,job.dates,structuredClone(board.calendar),report,{archive,maxScheduleAge:18*3600000})
+   audit=evidence(outcome,job.dates,job.started)
+   combine(board,audit.calendar)
+   archive.unshift(...outcome.rows.filter(r=>r.quote).map(r=>r.quote))
    if(record)await record(outcome)
   }catch{for(const r of result.rows)if(active.has(r.phase))r.phase="unavailable"}
   finally{
@@ -55,7 +65,12 @@ export async function serve({open=launch,endpoint,keyFile,record}){
    runner=null
    while(busy)await pause(150)
    if(!expired)for(let i=0;i<3;i++){
-    try{await send({cmd:"update",id:job.id,report:result,done:true});break}
+    // Older services still accept the normal public comparison.
+    const final=audit&&i<2?{...result,audit}:result
+    try{const ok=await send({cmd:"update",id:job.id,report:final,done:true})
+     if(ok.ok&&final.audit)console.log("confirmed",audit.sales.length,"receipts,",audit.calendar.length,"timetable days")
+     break
+    }
     catch{await pause(1500)}
    }
    console.log("finished",result.rows.map(r=>r.op+" "+r.phase).join(", "))

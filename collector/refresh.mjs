@@ -1,73 +1,116 @@
 import {combine,saveBoard,readBoard} from "./board.mjs"
-import {launch} from "./find.mjs"
-import {scan} from "./scan.mjs"
-import {localDay,plus} from "./segments.ts"
-import {isPair} from "./browser.ts"
-import {previous,publish,summary,latestByCarrier} from "./publish.mjs"
+import {launch,publicContext,operating,reason} from "./find.mjs"
+import {scan,validPairs} from "./scan.mjs"
+import {localDay,plus,sameLeg} from "./segments.ts"
+import {previous,publish,summary} from "./publish.mjs"
+import {plan,summarize} from "./maintenance.mjs"
+import {service} from "./service.mjs"
 import {setTimeout as wait} from "node:timers/promises"
-const today=localDay(Date.now())
+
+const began=Date.now(),until=began+24*60000
+const board=readBoard(),initial=structuredClone(board.calendar)
 const requested=process.argv.slice(2)
-const pair=(depart,back)=>({depart,back})
-const byDates=(a,b)=>pair(plus(today,a),plus(today,a+b))
-function candidates(){
- // Revisit the lowest observed offer and roughly ten-day trips. Rotate
- // other dates so a narrow sample is not mistaken for complete coverage.
- const last=latestByCarrier(previous())
- const available=last.map(({legs:[a,b]})=>pair(a.date,b.date)).filter(d=>isPair(d,today))
- const ten=available.find(d=>Math.round((Date.parse(d.back)-Date.parse(d.depart))/86400000)===9)
- const seed=Math.floor(Date.now()/28800000)
- const rotate=[byDates(12+seed*13%77,4+seed%4),byDates(7+seed*7%81,9),byDates(17+seed*11%70,15)]
- const picks=[available[0],ten,rotate[seed%3],...rotate,...available]
- const seen=new Set()
- return picks.filter(d=>{
-   if(!d||seen.has(d.depart+d.back))return false
-   seen.add(d.depart+d.back)
-   return true
- }).slice(0,3)
+const dates=requested.length?requested:plan(previous(),board.log,began)
+if(!dates.length||dates.length>12||new Set(dates).size!==dates.length||!dates.every(d=>validPairs([d]))){
+ throw Error("Use up to 12 distinct outbound/return pairs YYYY-MM-DD/YYYY-MM-DD within the next 90 departure days.")
 }
-const dates=requested.length?requested.map(s=>pair(...s.split("/"))):candidates()
-if(dates.length>12||requested.some(s=>!/^\d{4}-\d\d-\d\d\/\d{4}-\d\d-\d\d$/.test(s))||dates.some(d=>!isPair(d,today))){
- throw Error("Use up to 12 outbound/return pairs YYYY-MM-DD/YYYY-MM-DD within the next 90 departure days.")
-}
-const board=readBoard()
-const browser=await launch()
-const began=Date.now()
-let changed=false
-try{
- for(const d of dates){
-   if(Date.now()-began>23*60000){
-     console.log("Stopping after completed pairs before the scheduled runner deadline.")
-     break
+const ci=process.env.GITHUB_ACTIONS==="true"
+const batches=[]
+for(let i=0;i<dates.length;i+=2)batches.push(dates.slice(i,i+2))
+let browser,halt=false,remote=ci
+const rows=[],receipts=[]
+const log=(...values)=>console.log(...values,Math.round((Date.now()-began)/1000),"s")
+const open=async()=>browser??=await launch()
+
+// Also inspect both directions of a rotating route day, independent of
+// which ticket prices are lowest. No round trip is inferred from this.
+async function discover(){
+ const today=localDay(began)
+ const offset=1+(Math.floor((began+28800000)/86400000)*23)%90
+ const date=plus(today,offset)
+ const pending=[0,1].filter(i=>!board.calendar.some(x=>x.i===i&&x.date===date&&localDay(x.checked)===today))
+ if(!pending.length)return []
+ const found=[]
+ const ctx=await publicContext(await open())
+ try{
+   for(const i of pending){
+     try{
+       const flights=await operating(ctx,{depart:date,back:date},i)
+       found.push({i,date,rows:flights,checked:Date.now()})
+       log("Timetable checked",date,i,flights.length)
+     }catch(e){if(reason(e)==="challenge")break}
    }
-   const before=board.calendar.map(x=>x.checked)
-   const lap=Date.now(),stage=new Set()
-   console.log("Checking",d.depart,d.back)
-   const outcome=await scan(browser,[d.depart+"/"+d.back],structuredClone(board.calendar),({rows})=>{
+ }finally{await ctx.close().catch(()=>{})}
+ return found
+}
+async function direct(batch){
+ const stage=new Set(),b=await open()
+ const timer=setTimeout(()=>b.close().catch(()=>{}),Math.max(1,until-Date.now()))
+ try{
+   const outcome=await scan(b,batch,structuredClone(board.calendar),({rows})=>{
      for(const {phase} of rows)if(!stage.has(phase)){
        stage.add(phase)
-       console.log("Stage",phase,Math.round((Date.now()-lap)/1000),"s")
+       log("Stage",phase)
      }
-   },{maxScheduleAge:0})
-   const updated=outcome.calendar.filter(x=>!before.includes(x.checked))
-   if(updated.length){
-     combine(board,updated)
-     saveBoard(board)
-     changed=true
+   },{maxScheduleAge:18*3600000})
+   if(!stage.has("airline")&&outcome.rows.every(r=>r.phase==="timeout"||r.phase==="unavailable")){
+     log("Search did not load in either lane. No repeated requests.")
+     halt=true
    }
-   for(const row of outcome.rows)console.log(d.depart,d.back,row.op,row.phase,row.quote?.price||"")
-   if(outcome.sales.length){
-     summary(publish(outcome.sales))
-     changed=true
-   }
-   if(outcome.rows.some(x=>["challenge","paused"].includes(x.phase)))break
-   if(!stage.has("airline")&&outcome.rows.every(r=>r.phase==="timeout")){
-     console.log("The search page timed out on both lanes. Stopping repeated requests.")
-     break
-   }
-   if(d!==dates.at(-1))await wait(3000)
- }
-}finally{await browser.close()}
-if(!changed){
- console.warn("No new verified prices or timetables. Timestamps unchanged.")
- process.exitCode=2
+   return outcome
+ }finally{clearTimeout(timer)}
 }
+async function run(batch){
+ if(remote){
+   try{
+     return await service(batch,until,{report:n=>log("Background verified",n,"of",4*batch.length)})
+   }catch(e){
+     const why=["deadline","offline","expired","busy","cooldown"].includes(e.message)?e.message:"unavailable"
+     log("Background service",why)
+     if(why==="deadline"){halt=true;return}
+     // A busy service may already be handling a visitor. Do not hold a
+     // queue slot. The ordinary browser on the runner remains independent.
+     remote=false
+   }
+ }
+ return direct(batch)
+}
+try{
+ if(ci&&!requested.length){
+   try{combine(board,await discover())}catch{log("Timetable sample unavailable")}
+ }
+ for(const batch of batches){
+   if(halt||until-Date.now()<120000)break
+   log("Checking",...batch)
+   let outcome
+   try{outcome=await run(batch)}
+   catch{log("Check stopped before completion");break}
+   if(!outcome)break
+   combine(board,outcome.calendar)
+   for(const r of outcome.rows){
+     const [depart,back]=r.date.split("/")
+     console.log(depart,back,r.op,r.phase,r.quote?.price||"")
+     if(["challenge","paused"].includes(r.phase))halt=true
+   }
+   rows.push(...outcome.rows)
+   receipts.push(...outcome.sales)
+   if(!halt&&batch!==batches.at(-1))await wait(1800)
+ }
+}finally{await browser?.close().catch(()=>{})}
+const current=receipts.filter(s=>s.ticket.every((l,i)=>{
+ const day=board.calendar.find(x=>x.date===l.date&&x.i===i)
+ return day?.rows.filter(r=>sameLeg(l,r)).length===1
+}))
+for(const r of rows)if(r.quote&&!current.some(s=>s.observedAt===r.quote.observedAt&&s.ticket.every((l,i)=>sameLeg(l,r.quote.legs[i]))))r.phase="unmatched"
+const report=summarize(board,initial,dates,rows,began)
+const changed=board.calendar.filter(x=>x.checked>=began)
+if(current.length)summary(publish(current))
+const count=report.results.reduce((n,x)=>n+Object.values(x.status).filter(v=>v==="verified").length,0)
+if(count!==current.length)throw Error("Verified fare count mismatch")
+log("Background verified",count,"of",4*dates.length,"timetables updated",changed.length)
+if(!current.length){
+ console.warn("No new verified prices. Previous observation times are unchanged.")
+ if(ci)console.log("::warning::No fresh fare receipts. See the public coverage summary.")
+}
+if(ci||current.length||changed.length)saveBoard(board)
+else process.exitCode=2
