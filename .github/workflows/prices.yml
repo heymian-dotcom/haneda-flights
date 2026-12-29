@@ -1,0 +1,83 @@
+name: Refresh Haneda fares
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 0,6,12 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: haneda-prices
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 23
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Check public return fares
+        id: quotes
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: |
+          code=0
+          npm run refresh || code=$?
+          if [ "$code" = 2 ]; then
+            echo "::notice::No new fare. Keeping the previous check times."
+            exit 0
+          fi
+          if [ "$code" != 0 ]; then exit "$code"; fi
+          npm test
+          echo "changed=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.quotes.outputs.changed == 'yes'
+        with:
+          name: checked-fares
+          path: fares.js
+          retention-days: 1
+    outputs:
+      changed: ${{ steps.quotes.outputs.changed }}
+  publish:
+    needs: verify
+    if: needs.verify.outputs.changed == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: checked-fares
+      - name: Validate prices and update only the public fare board
+        run: |
+          node --test collector/verify.test.mjs
+          node --input-type=module <<'JS'
+          import {readFileSync} from "node:fs"
+          import {summary} from "./collector/publish.mjs"
+          const file=readFileSync("fares.js","utf8")
+          const data=JSON.parse(file.slice("window.haneda = ".length,-2))
+          if(file!=="window.haneda = "+JSON.stringify(data,null,2)+";\n") throw Error("Unexpected board format")
+          summary(data.quotes)
+          JS
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add fares.js README.md
+          git diff --cached --quiet && exit 0
+          git commit --only -m "Update checked Haneda round trips" -- fares.js README.md
+          git push origin HEAD:main
+      - name: Refresh the branch-based Pages site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
