@@ -38,3 +38,14 @@ test("Expired observations never become fresh",()=>{
  assert.equal(saleQuote(s,now+172800000,true),undefined)
 })
 test("Stop if the source asks for verification",()=>assert.equal(blocked("Please verify you are human"),true))
+
+import {merge} from "./publish.mjs"
+test("Refresh supersedes a cheaper prior price and does not relabel old checks",()=>{
+ const original=structure(q)
+ const latest={...original,price:q.price+1,base:q.base+1,observedAt:now+100}
+ const result=merge([latest],[q],new Set(),now+100)
+ assert.equal(result.length,1)
+ assert.equal(result[0].price,q.price+1)
+ assert.equal(result[0].observedAt,now+100)
+ assert.throws(()=>merge([], [q],new Set(),now+100))
+})

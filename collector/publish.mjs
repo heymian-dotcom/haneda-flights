@@ -1,30 +1,42 @@
-import {writeFileSync,renameSync} from "node:fs"
+import {compare,localDay} from "./segments.ts"
+import {readFileSync,writeFileSync,renameSync} from "node:fs"
 import {saleQuote} from "./browser.ts"
 import {holidays} from "./holidays.ts"
 
 // Only publish fully matched offers. The latest observed price replaces an
 // earlier price even when the previous fare was cheaper.
-export function publish(sales,now=Date.now()){
+const file=new URL("../fares.js",import.meta.url)
+export const previous=()=>JSON.parse(readFileSync(file,"utf8").replace(/^window\.haneda = /,"").replace(/;\s*$/,"")).quotes
+export function merge(sales,archive,expired,now){
+ const keyFor=q=>q.legs.map(l=>l.date).join("/")
+ const today=localDay(now)
  const pairs=new Map()
+ let accepted=false
+ for(const old of archive){
+   if(old.legs[0].date>today&&old.observedAt<=now&&now-old.observedAt<172800000&&!expired.has(keyFor(old))){
+     pairs.set(keyFor(old),old)
+   }
+ }
  for(const sale of sales){
    const q=saleQuote(sale,now,true)
    if(!q)continue
-   const key=q.legs.map(l=>l.date).join("/")
+   accepted=true
+   const key=keyFor(q)
    const prev=pairs.get(key)
    if(!prev||q.observedAt>prev.observedAt)pairs.set(key,q)
  }
- const quotes=[...pairs.values()].sort((a,b)=>a.price-b.price)
- if(!quotes.length)throw new Error("No verified quote. Keeping the existing file with its original timestamps.")
+ if(!accepted)throw new Error("No verified quote. Keeping the existing file with its original timestamps.")
+ return [...pairs.values()].sort((a,b)=>a.price-b.price)
+}
+export function publish(sales,now=Date.now(),expired=new Set()){
+ const quotes=merge(sales,previous(),expired,now)
  const data={quotes,holidays:Object.keys(holidays)}
- const file=new URL("../fares.js",import.meta.url)
  const tmp=new URL("../fares.js.tmp",import.meta.url)
  writeFileSync(tmp,"window.haneda = "+JSON.stringify(data,null,2)+";\n")
  renameSync(tmp,file)
  return quotes
 }
 
-import {readFileSync} from "node:fs"
-import {compare} from "./segments.ts"
 export function summary(quotes){
  const path=new URL("../README.md",import.meta.url)
  const md=readFileSync(path,"utf8")

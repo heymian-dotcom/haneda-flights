@@ -1,8 +1,7 @@
 import {launch,publicContext,find} from "./find.mjs"
 import {localDay,plus} from "./segments.ts"
 import {isPair} from "./browser.ts"
-import {publish,summary} from "./publish.mjs"
-import {readFileSync} from "node:fs"
+import {previous,publish,summary} from "./publish.mjs"
 import {setTimeout as wait} from "node:timers/promises"
 const today=localDay(Date.now())
 const requested=process.argv.slice(2)
@@ -11,8 +10,7 @@ const byDates=(a,b)=>pair(plus(today,a),plus(today,a+b))
 function candidates(){
  // Revisit the lowest observed offer and roughly ten-day trips. Rotate
  // other dates so a narrow sample is not mistaken for complete coverage.
- const data=readFileSync(new URL("../fares.js",import.meta.url),"utf8")
- const last=JSON.parse(data.replace(/^window\.haneda = /,"").replace(/;\s*$/,"")).quotes
+ const last=previous()
  const available=last.map(({legs:[a,b]})=>pair(a.date,b.date)).filter(d=>isPair(d,today))
  const ten=available.find(d=>Math.round((Date.parse(d.back)-Date.parse(d.depart))/86400000)===9)
  const seed=Math.floor(Date.now()/28800000)
@@ -28,7 +26,7 @@ const dates=requested.length?requested.map(s=>pair(...s.split("/"))):candidates(
 if(dates.length>12||requested.some(s=>!/^\d{4}-\d\d-\d\d\/\d{4}-\d\d-\d\d$/.test(s))||dates.some(d=>!isPair(d,today))){
  throw Error("Use up to 12 outbound/return pairs YYYY-MM-DD/YYYY-MM-DD within the next 90 departure days.")
 }
-const sales=[]
+const sales=[],expired=new Set()
 const browser=await launch()
 try {
  const context=await publicContext(browser)
@@ -38,6 +36,7 @@ try {
      console.log(d.depart,d.back,"verified HKD",result.sale.price)
      sales.push(result.sale)
    }else console.log(d.depart,d.back,result.reason)
+   if(result.reason==="expired")expired.add(d.depart+"/"+d.back)
    if(result.status.some(x=>x.status==="challenge"))break
    if(d!==dates.at(-1))await wait(3000)
  }
@@ -45,4 +44,4 @@ try {
 if(!sales.length){
  console.warn("No new verified prices. Existing timestamps and files unchanged.")
  process.exitCode=2
-}else summary(publish(sales))
+}else summary(publish(sales,Date.now(),expired))

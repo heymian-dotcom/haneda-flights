@@ -102,6 +102,19 @@
     const now=Date.now(), today=hk(now).slice(0,10);
     return quotes.filter(q=>q.legs[0].date>today&&q.observedAt<=now&&now-q.observedAt<2*day);
   }
+  function olderDates(){
+    const now=Date.now();
+    const choices=quotes.filter(q=>q.legs[0].date>hk(now).slice(0,10)&&now-q.observedAt>=2*day);
+    if(!choices.length)return "";
+    return '<h3 class="group">過往查過嘅行程</h3><p class="scope">舊價已經過期。可以按日期重新查同一程直航，班號同時間以最新班表為準。</p>'+
+      choices.slice(0,5).map(q=>`<article class="ticket past">
+        <div class="ticketTop"><div class="airName">${names(q)}</div><span class="summary">${q.days} 日行程</span></div>
+        <div class="ticketBody"><div class="directions">${legs(q)}</div>
+         <div class="ticketPrice"><span class="legend">票價已過期</span><a class="secondary" href="${search(q)}" rel="noopener noreferrer" target="_blank">查同日直航</a></div>
+        </div>
+        <div class="when"><span>${stamp(q.observedAt)} 上次核對 · 香港時間</span><span>班表只供參考</span></div>
+      </article>`).join("");
+  }
   function render(){
     const all=visibleQuotes();
     const count=all.filter(q=>saved.has(q.id)).length;
@@ -110,18 +123,20 @@
     $("#favorites").innerHTML=icon("heart",18,onlySaved)+'收藏<span class="count">'+(count||"")+'</span>';
     $("#favorites").setAttribute("aria-pressed",String(onlySaved));
     $("#title").textContent=onlySaved?"收藏航班":recent.length?"推薦航班":"上次查到嘅航班";
+    $(".sortline").hidden=!visible.length;
+    if(!onlySaved&&!visible.length)$("#title").textContent="香港直飛羽田";
     $("#count").textContent=visible.length+" 組來回";
     document.querySelectorAll("[data-sort]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.sort===sort)));
     $("#scope").textContent=recent.length?"近 15 分鐘核對過 "+recent.length+" 組報價，均為直航及非聯營。":visible.length?"以下係過往 48 小時內嘅報價，未確認現時仍可購買。":"";
     const score=q=>sort==="work"?q.work:sort==="days"?Math.abs(q.days-10):q.price;
     function group(items,current){
       items.sort((a,b)=>score(a)-score(b)||a.price-b.price||a.legs[0].date.localeCompare(b.legs[0].date));
-      const label=sort==="price"?(current?"本輪最低":"上次最低"):sort==="work"?"最慳假":items.length&&score(items[0])<=2?"約十日":"";
+      const label=sort==="price"?(current?"近期最低":"上次最低"):sort==="work"?"最慳假":items.length&&score(items[0])<=2?"約十日":"";
       return items.map((q,i)=>ticket(q,i===0&&items.length>1?label:"")).join("");
     }
     list.innerHTML=group(recent,true)+(recent.length&&earlier.length?'<h3 class="group">過往報價 · 需再確認</h3>':"")+group(earlier,false);
     if(!visible.length){
-      list.innerHTML=onlySaved?'<div class="zero"><h3>暫時未有收藏</h3><p>撳心形就可以儲起航班。</p><button class="secondary" id="all">睇全部航班</button></div>':'<div class="zero"><h3>暫時未有近期報價</h3><p>未能確認最新票價。超過 48 小時嘅報價已經隱藏。</p></div>';
+      list.innerHTML=onlySaved?'<div class="zero"><h3>暫時未有收藏</h3><p>撳心形就可以儲起航班。</p><button class="secondary" id="all">睇全部航班</button></div>':'<div class="zero"><h3>暫時未有近期報價</h3><p>未能確認最新票價。超過 48 小時嘅報價已經隱藏。</p></div>'+olderDates();
     }
   }
   function details(q){
@@ -163,7 +178,7 @@
     if(e.target.closest("#all")){$("#favorites").click();return;}
     const id=e.target.closest("article")?.dataset.id;
     const q=visibleQuotes().find(v=>v.id===id);
-    if(!q){render();return;}
+    if(!q)return;
     if(e.target.closest(".detailButton"))details(q);
     if(e.target.closest(".star")){
       if(saved.has(id))saved.delete(id);else saved.add(id);
@@ -184,7 +199,7 @@
     const chosen=visibleQuotes().find(q=>q.id===params.get("flight"));
     if(chosen)details(chosen);else feedback("分享嘅報價已過期，請參考最新航班");
   }
-  const ageState=()=>visibleQuotes().map(q=>q.id+fresh(q)).join();
+  const ageState=()=>hk(Date.now()).slice(0,10)+visibleQuotes().map(q=>q.id+fresh(q)).join();
   let state=ageState();
   function expire(){
     const next=ageState();

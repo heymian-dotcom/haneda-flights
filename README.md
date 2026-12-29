@@ -35,3 +35,7 @@
 在已安裝 Node.js 24.5+ 及 Chrome 或 Chromium 的電腦執行 `npm ci`、`npm test` 及 `npm run refresh`。可透過 `CHROMIUM_PATH` 指定瀏覽器路徑。預設重查上次最低、約十日及輪換的日期，亦可在指令後加上最多 12 組 `YYYY-MM-DD/YYYY-MM-DD`。只用公開頁面，不需輸入密鑰或登入。遇到驗證會停止，不會填寫旅客資料、留位或付款。
 
 更新成功後提交 `fares.js` 及 `README.md`。沒有新報價就保留原紀錄與原查價時間。工作日曆涵蓋至 2027 年底，之後須按香港政府公佈補充。
+
+### 自動更新
+
+[查看 GitHub Actions 執行記錄](https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml) · 每日約香港時間 08:17、14:17、20:17 嘗試查價。只在公開儲存庫的 main 分支執行，排隊可能有延誤。網站的重新載入會讀取已發佈的資料。瀏覽器若遇到驗證或缺少連稅票價，該次查詢不會產生新價。仍在 48 小時內的上次查價紀錄保留原有時間，之後只顯示未出發的舊行程供參考。
