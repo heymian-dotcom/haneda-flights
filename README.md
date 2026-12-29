@@ -18,8 +18,8 @@
 | [2027-02-25 至 2027-03-01](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270225/20270301?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,939** | 2026-12-29 10:31 |
 | [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO623　23:55–04:15 +1 | **HK$1,940** | 2026-12-29 10:59 |
 | [2027-01-31 至 2027-02-05](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270131/20270205?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO623　23:55–04:15 +1 | **HK$1,944** | 2026-12-29 10:22 |
-| [2027-02-28 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270228/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,946** | 2026-12-29 11:45 |
 | [2027-03-05 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270305/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,962** | 2026-12-29 10:30 |
+| [2027-02-28 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270228/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,978** | 2026-12-29 12:01 |
 | [2027-01-24 至 2027-02-08](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270124/20270208?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO622　17:55–22:45 | UO625　06:35–10:50 | **HK$2,437** | 2026-12-29 11:07 |
 | [2027-01-16 至 2027-01-20](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270116/20270120?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$2,542** | 2026-12-29 10:23 |
 <!-- end board -->
@@ -38,8 +38,8 @@
 
 在已安裝 Node.js 24.5+ 及 Chrome 或 Chromium 的電腦執行 `npm ci`、`npm test` 及 `npm run refresh`。可透過 `CHROMIUM_PATH` 指定瀏覽器路徑。預設重查上次最低、約十日及輪換的日期，亦可在指令後加上最多 12 組 `YYYY-MM-DD/YYYY-MM-DD`。只用公開頁面，不需輸入密鑰或登入。遇到驗證會停止，不會填寫旅客資料、留位或付款。
 
-更新成功後提交 `fares.js` 及 `README.md`。沒有新報價就保留原紀錄與原查價時間。工作日曆涵蓋至 2027 年底，之後須按香港政府公佈補充。
+更新成功後提交 `fares.js`、`schedule.js` 及 `README.md`。沒有新報價就保留原紀錄與原查價時間。工作日曆涵蓋至 2027 年底，之後須按香港政府公佈補充。
 
 ### 自動更新
 
-[查看 GitHub Actions 執行記錄](https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml) · 每日約香港時間 08:17、14:17、20:17 嘗試查價。只在公開儲存庫的 main 分支執行，排隊可能有延誤。網站的重新載入會讀取已發佈的資料。瀏覽器若遇到驗證或缺少連稅票價，該次查詢不會產生新價。仍在 48 小時內的上次查價紀錄保留原有時間，之後只顯示未出發的舊行程供參考。
+[查看 GitHub Actions 執行記錄](https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml) · 每日約香港時間 08:17、14:17、20:17 嘗試查價。只在公開儲存庫的 main 分支執行，排隊可能有延誤。網站的重新載入會讀取已發佈的資料。瀏覽器若遇到驗證或缺少連稅票價，該次查詢不會產生新價。仍在 48 小時內的上次查價紀錄保留原有時間，之後只顯示近期核對過、未出發的班表供參考。班表超過 14 日亦會隱藏。自動重查會嘗試不同航空公司的行程，只有與營運班表一致的明細及同一來回總額才可列為比價網參考。

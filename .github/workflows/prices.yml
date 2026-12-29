@@ -11,13 +11,13 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 23
+    timeout-minutes: 30
     if: github.event.repository.private == false && github.ref == 'refs/heads/main'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
@@ -40,7 +40,9 @@ jobs:
         if: steps.quotes.outputs.changed == 'yes'
         with:
           name: checked-fares
-          path: fares.js
+          path: |
+            fares.js
+            schedule.js
           retention-days: 1
     outputs:
       changed: ${{ steps.quotes.outputs.changed }}
@@ -53,8 +55,8 @@ jobs:
       contents: write
       pages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
       - uses: actions/download-artifact@v4
@@ -62,7 +64,7 @@ jobs:
           name: checked-fares
       - name: Validate prices and update only the public fare board
         run: |
-          node --test collector/verify.test.mjs
+          node --test collector/*.test.mjs
           node --input-type=module <<'JS'
           import {readFileSync} from "node:fs"
           import {summary} from "./collector/publish.mjs"
@@ -73,9 +75,9 @@ jobs:
           JS
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add fares.js README.md
+          git add fares.js schedule.js README.md
           git diff --cached --quiet && exit 0
-          git commit --only -m "Update checked Haneda round trips" -- fares.js README.md
+          git commit --only -m "Update checked Haneda round trips" -- fares.js schedule.js README.md
           git push origin HEAD:main
       - name: Refresh the branch-based Pages site
         env:

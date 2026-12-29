@@ -475,3 +475,13 @@ dialog.comparison{width:min(930px,calc(100% - 32px))}
  .when>span{max-width:63%}
  .timesPreview{font-size:.79rem}
 }
+.shortName{display:none}
+@media(max-width:550px){
+ #airlines{gap:.36rem}
+ #airlines button{flex:1;min-width:fit-content;padding-inline:.6rem}
+ .shortName{display:inline}
+ .longName{display:none}
+}
+@media(max-width:350px){
+ #airlines button{padding-inline:.39rem;font-size:.84rem}
+}

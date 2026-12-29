@@ -75,7 +75,7 @@ async function essentialOnly(p){
  }
  return false
 }
-async function providers(p,d,card){
+async function providers(p,d,card,referenceOnly=false){
  await essentialOnly(p)
  await p.getByLabel("Select Flight Option "+card.index,{exact:true}).first().click({timeout:13000})
  const start=Date.now()
@@ -93,6 +93,12 @@ async function providers(p,d,card){
   if(!legs)fail("operator")
   if(!host(p,"skyscanner.com.hk"))fail("unavailable")
   if(!s.includes("Book your ticket")&&Date.now()-start<21000)continue
+  if(referenceOnly){
+   const prices=Array.from(s.matchAll(/Option \d+: .{0,420}?HK\$([\d,]+) total\. HK\$([\d,]+)/gi))
+   const same=prices.some(m=>m[1]===m[2]&&Number(m[1].replaceAll(",",""))===card.price)
+   if(same&&Date.now()-start>6100)return {legs,price:card.price}
+   continue
+  }
   const price=sellerRow(s)
   if(!price){if(Date.now()-start>13500)fail("incomplete");continue}
   if(tea===price&&seen&&Date.now()-start>6100)return {legs,price}
@@ -177,13 +183,13 @@ export async function operating(context,d,i){
   const month=Number(date.slice(5,7))-1,year=Number(date.slice(0,4))
   const day=cal.locator('.datepicker--cell-day[data-year="'+year+'"][data-month="'+month+'"][data-date="'+Number(date.slice(-2))+'"]:not(.-other-month-):not(.-disabled-)')
   for(let j=0;!(await day.count())&&j<5;j++){
-   await cal.locator(".datepicker--nav-action").last().click({timeout:3500})
+   await cal.locator(".datepicker--nav-action").last().click({timeout:18000})
    await p.waitForTimeout(520)
   }
   if(!await day.isVisible())fail("operator")
   const title=new Date(date).toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"})
   if(compact(await cal.locator(".datepicker--nav-title").innerText())!==title)fail("operator")
-  await day.click({timeout:4600})
+  await day.click({timeout:16000})
   const panel=p.locator(".schedule-window:visible").first()
   await panel.waitFor({timeout:6200})
   await p.waitForTimeout(620)
@@ -207,13 +213,14 @@ export async function find(browser,d,show=()=>{},context){
  const c=context||await publicContext(browser)
  c.setDefaultTimeout(8500)
  const p=await c.newPage(),status=[]
- const result={depart:d.depart,back:d.back,status}
+ const result={depart:d.depart,back:d.back,status,calendar:[],carriers:[]}
  let brand="Sky"
  try{
   show("search")
   const list=await search(p,d)
   show("flights")
   const item=list[0]
+  result.carriers=[...new Set(list.filter(x=>x.operators[0]===x.operators[1]&&x.operators[0]!==item.operators[0]).map(x=>x.operators[0]))]
   const {legs}=await providers(p,d,item)
   status.push(info("Sky","reference",d))
   brand="Tea"
@@ -227,6 +234,7 @@ export async function find(browser,d,show=()=>{},context){
   const schedule=[]
   for(const i of [0,1]){
    const rows=await operating(c,d,i)
+   result.calendar.push({i,date:i?d.back:d.depart,checked:Date.now(),rows})
    const named=rows.filter(x=>x.op===legs[i].op&&x.number===legs[i].number&&x.dep===legs[i].dep&&x.arr===legs[i].arr)
    if(named.length!==1)fail("operator")
    schedule.push(named[0])
@@ -244,4 +252,19 @@ export async function find(browser,d,show=()=>{},context){
   else await c.close().catch(()=>{})
  }
  return result
+}
+
+// Accept a secondary reference only after expanding a specific option,
+// matching its total, and checking both flight numbers against today's read.
+export async function alternative(c,d,op,calendar){
+ const page=await c.newPage()
+ try{
+  const cards=await search(page,d)
+  const observedAt=Date.now()
+  const item=cards.find(x=>x.operators.every(x=>x===op))
+  if(!item)return
+  const {legs,price}=await providers(page,d,item,true)
+  if(legs.some((l,i)=>calendar.find(x=>x.i===i)?.rows.filter(y=>sameLeg(y,l)).length!==1))return
+  return {legs,price,observedAt}
+ }finally{await page.close().catch(()=>{})}
 }

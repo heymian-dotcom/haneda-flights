@@ -88,7 +88,8 @@
   const original=window.haneda?.quotes||[];
   const pair=q=>q.legs.map(l=>l.date).join("/");
   const labelDates=s=>s.split("/").map(md).join(" – ");
-  const dateKeys=[...new Set([...original,...data.offers].map(pair))].sort();
+  const dateKeys=[...new Set([...original,...data.offers].filter(q=>q.legs[0].date>hk(Date.now()).slice(0,10)).map(pair))].sort();
+  if(filters.date&&!dateKeys.includes(filters.date))filters.date="";
   const timetable=[];
   for(const dates of dateKeys){
     const [a,b]=dates.split("/");
@@ -111,6 +112,10 @@
       for(const row of group){
         const id=key(row);
         if(row.legs[0].date<=today||row.observedAt>now||now-row.observedAt>14*day)continue;
+        if(type!=="table"&&row.legs.some((l,i)=>{
+          const calendar=data.calendar.find(x=>x.i===i&&x.date===l.date);
+          return calendar&&calendar.checked>row.observedAt&&!calendar.rows.some(t=>t.op===l.op&&t.number===l.number&&t.dep===l.dep&&t.arr===l.arr);
+        }))continue;
         const stale=now-row.observedAt>=2*day;
         if(stale&&map.has(id))continue;
         const q=stale?{legs:row.legs,observedAt:row.observedAt}:{...row};
@@ -190,7 +195,7 @@
     const active=countFilters(filters);
     const count=all.filter(q=>saved.has(q.id)).length;
     const opList=["",...ops];
-    $("#airlines").innerHTML=opList.map(op=>`<button data-op="${op}" aria-pressed="${filters.op===op}">${op?opName(op):"全部航司"}</button>`).join("");
+    $("#airlines").innerHTML=opList.map(op=>`<button data-op="${op}" aria-pressed="${filters.op===op}"><span class="longName">${op?opName(op):"全部航司"}</span><span class="shortName">${({UO:"快運",CX:"國泰",JL:"日航",NH:"ANA"})[op]||op||"全部航司"}</span></button>`).join("");
     $("#favorites").innerHTML=icon("heart",18,onlySaved)+'收藏<span class="count">'+(count||"")+'</span>';
     $("#favorites").setAttribute("aria-pressed",String(onlySaved));
     $("#title").textContent=onlySaved?"收藏航班":filters.op?filters.op+" 航班":"推薦航班";
@@ -200,15 +205,16 @@
     $("#clear").hidden=!active;
     $("#count").textContent=filtered.length+" 組";
     document.querySelectorAll("[data-sort]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.sort===sort)));
-    const priced=filtered.filter(q=>q.price).sort(order);
+    const priced=filtered.filter(q=>q.price).sort((a,b)=>
+      (sort==="price" ? Number(quality(a)!==0)-Number(quality(b)!==0) : 0)||order(a,b));
     const unpriced=filtered.filter(q=>!q.price).sort(order);
     const seller=priced.filter(q=>q.type==="seller"),market=priced.length-seller.length;
     const note=[seller.length&&seller.length+" 組售票頁",market&&market+" 組比價網參考",unpriced.length&&unpriced.length+" 組班表"].filter(Boolean).join(" · ");
-    $("#scope").textContent=note+(priced.length?"。舊價需再確認，時間為當地時間。":unpriced.length?"。未有可核實票價，班表只供比較。":"");
+    $("#scope").textContent=note+(priced.length?"。超過 15 分鐘標為舊價，訂票前請再確認。":unpriced.length?"。未有可核實票價，班表只供比較。":"");
     let html="";
     if(priced.length){
       const displayed=priced.slice(0,shown);
-      html=displayed.map((q,i)=>ticket(q,i===0&&priced.length>1?(sort==="price"?(fresh(q)?"已查最低":"舊價最低"):sort==="work"?"最慳假":score(q)<=2?"約十日":""):"")).join("");
+      html=displayed.map((q,i)=>ticket(q,i===0&&priced.length>1?(sort==="price"?(quality(q)===0?(priced.filter(x=>quality(x)===0).length>1?"近期最低":"近期核價"):q.type==="market"?"參考價":"舊價最低"):sort==="work"?"最慳假":score(q)<=2?"約十日":""):"")).join("");
       if(priced.length>shown)html+='<button class="secondary expand" id="more">再睇 '+(priced.length-shown)+' 組報價</button>';
     }
     if(unpriced.length){
@@ -355,9 +361,10 @@
   function compare(choice){
     const manual=[...selected].map(byId).filter(Boolean);
     const eligible=all.filter(q=>matches(q,{...filters,op:"",date:"",out:"",back:""}));
-    const dates=[...new Set(eligible.map(pair))].sort();
+    const dates=[...new Set([...eligible,...manual].map(pair))].sort();
     const first=manual[0]||all.filter(q=>matches(q,filters)).sort(order)[0]||eligible.sort(order)[0];
-    if(!choice)choice=manual.length>1?"manual":first?pair(first):"best";
+    if(!choice)choice=manual.length>1?"manual":manual.length===1?pair(manual[0]):filters.date||(filters.out||filters.back)&&first&&pair(first)||"best";
+    if(!["manual","best",...dates].includes(choice))choice="best";
     lastComparison=choice;
     let items=manual;
     if(choice!=="manual"){
