@@ -308,17 +308,23 @@
     // earlier options visible with their real timestamp. Never overwrite a
     // live response with an older price for the same airline and dates.
     const current=liveView?active:recent;
-    const chosen=current.length?current:eligible;
+    // When a search starts keep the displayed recommendations tied to the
+    // dates being checked. A much older unrelated offer must not jump ahead.
+    const sameDates=liveView?eligible.filter(q=>queries.includes(pair(q))):[];
+    const waitingFor=sameDates.length?sameDates:eligible;
+    const checked=waitingFor.filter(fresh);
+    const chosen=current.length?current:checked.length?checked:waitingFor;
     const cards=live.pick(chosen);
     const past=!current.length&&(busy||!recent.length||liveView||!!failure);
     const title=onlySaved?"收藏航班":filters.op?(opName(filters.op)+"精選"):past?"上次核實嘅選擇":"精選來回";
     $("#pickTitle").textContent=cards.length?title:"精選來回";
     $("#pickIntro").textContent=past?(busy?"上次連稅價 · 覆核中":"上次連稅價 · 待覆核"):busy&&active.length?"今輪連稅價 · 陸續更新":"連稅價 · 已計年假同 WFH";
     let html=cards.map(({q,tag})=>proposal(q,tag==="已核價"&&past?"上次報價":tag,cards[0].q,false)).join("");
-    if(current.length&&cards.length<3&&(busy||!liveView)){
-      const backup=eligible.filter(q=>!current.includes(q)&&!current.some(r=>r.op===q.op&&pair(r)===pair(q))&&
-        !currentRows().some(r=>r.op===q.op&&r.date===pair(q)&&r.quote));
-      for(const {q} of live.pick(backup).slice(0,3-cards.length))html+=proposal(q,busy&&queries.includes(pair(q))?"待覆核":"上次報價",null,true);
+    if(chosen.length&&cards.length<3&&(busy||!liveView)){
+      const backup=eligible.filter(q=>!chosen.includes(q)&&!currentRows().some(r=>r.op===q.op&&r.date===pair(q)&&r.quote));
+      const pending=q=>busy&&queries.includes(pair(q));
+      const next=[...live.pick(backup.filter(pending)),...live.pick(backup.filter(q=>!pending(q)))];
+      for(const {q} of next.slice(0,3-cards.length))html+=proposal(q,pending(q)?"待覆核":"上次報價",null,true);
     }
     if(!html){
       const alternative=filters.max&&all.filter(q=>q.type==="seller"&&!q.previousFlight&&q.price>filters.max&&matches(q,{...filters,max:0})).sort((a,b)=>Number(fresh(b))-Number(fresh(a))||a.price-b.price)[0];
@@ -341,6 +347,9 @@
   function runClock(){
     const s=Math.max(0,Math.floor((Date.now()-initiated)/1000));
     $("#elapsed").textContent=busy?Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):"";
+    if(busy&&s>=120&&$("#runText").textContent.includes("首個新價約需")){
+      $("#runText").textContent=$("#runText").textContent.split(" · ")[0]+" · 比平時耐，仍在核實";
+    }
   }
   function statusPanel(){
     const bar=$("#refresh");
