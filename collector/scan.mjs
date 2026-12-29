@@ -86,7 +86,7 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
      const [depart,back]=row.date.split("/")
      change(row,"search")
      let result
-     try{result=await reader.read({depart,back},row.op,phase=>change(row,phase))}
+     try{result=await reader.read({depart,back},row.op,phase=>change(row,phase),calendar)}
      catch{result={reason:"unavailable"}}
      if(result.reason){
        if(result.reason==="challenge")halt=true

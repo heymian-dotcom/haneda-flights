@@ -275,8 +275,19 @@
     }).join("");
   }
   const timeOf=n=>hk(n).slice(0,10)===hk(Date.now()).slice(0,10)?hk(n).slice(11,16):stamp(n);
-  const flightStamp=q=>busy&&liveKey(q)&&fresh(q)?"新價 "+timeOf(q.observedAt):
-    fresh(q)?"已核 "+timeOf(q.observedAt):"上次 "+timeOf(q.observedAt);
+  const knownPrices=()=>new Map(all.filter(q=>q.type==="seller"&&!q.previousFlight)
+    .map(q=>[q.op+pair(q),{id:q.id,price:q.price,at:q.observedAt}]));
+  let beforeCheck=knownPrices();
+  function flightStamp(q){
+    const time=timeOf(q.observedAt);
+    if(!fresh(q))return "上次 "+time;
+    const old=beforeCheck.get(q.op+pair(q));
+    if(old&&old.at<q.observedAt){
+      if(old.id!==q.id)return "班號更新 "+time;
+      return (old.price===q.price?"同價 ":"新價 ")+time;
+    }
+    return "已核 "+time;
+  }
   function proposal(q,tag,anchor,old=false){
     const [a,b]=q.legs,p=q.p;
     const when=old||busy&&!liveKey(q)?"上次 "+timeOf(q.observedAt):flightStamp(q);
@@ -287,7 +298,7 @@
     }else if(!old&&anchor&&q.days>anchor.days&&extra>=0&&q.price<=anchor.price*1.2&&p.returnKind!=="office"){
       why=(extra?"多 $"+cash(extra):"同價")+"，玩多 "+(q.days-anchor.days)+" 日";
     }else if(!old&&tag==="唔搭紅眼")why="兩程即日到埗";
-    else if(p.returnKind==="office")why="回程 "+p.officeETA+" 到公司";
+    else if(p.returnKind==="office")why="預計 "+p.officeETA+" 到公司";
     else if(p.wfh)why=p.remote.map(d=>short(d.date)).join("、")+" WFH";
     else why=redText(p);
     const line=(l,i)=>'<span class="tripLeg"><span class="tripCode"><small>'+(i?"回":"去")+"</small>"+l.number+'</span><span class="tripTime">'+l.dep+'<span class="dash"> – </span>'+l.arr+(l.date!==l.arrive?'<sup>+1</sup>':"")+"</span></span>";
@@ -437,7 +448,7 @@
     const selection=dateSelection();
     queries=resume?.dates||autoDates||eligibleDates().sort();
     busy=true;waiting=queued;instant=false;batch=null;failure="";liveView=true;limitLive=3;
-    if(!autoDates&&!resume){onlySaved=false;selected.clear();}
+    if(!autoDates&&!resume){beforeCheck=knownPrices();onlySaved=false;selected.clear();}
     initiated=Date.now();
     elapseTimer=setInterval(runClock,1000);
     render();

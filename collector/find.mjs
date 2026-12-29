@@ -103,7 +103,7 @@ async function providers(p,d,card,referenceOnly=false){
  const option=p.locator('button[aria-label="'+name+'"]:visible').first()
  await choose(p,await option.isVisible()?option:p.getByLabel(name,{exact:true}).first())
  const start=Date.now()
- let seen=0,tea
+ let seen=0,tea,incompleteAt=0
  while(Date.now()-start<32000){
   await p.waitForTimeout(430)
   const s=await visible(p)
@@ -114,7 +114,14 @@ async function providers(p,d,card,referenceOnly=false){
   }
   if(!s.includes("Flight details")||!s.includes("Prices in HKD"))continue
   const legs=itinerary(s,d,card)
-  if(!legs)fail("operator")
+  if(!legs){
+    // Some detail pages paint the title before the return leg. Give the
+    // same page a bounded moment to settle. Never accept incomplete evidence.
+    if(!incompleteAt)incompleteAt=Date.now()
+    if(Date.now()-incompleteAt<2000)continue
+    fail("operator")
+  }
+  incompleteAt=0
   if(!host(p,"skyscanner.com.hk"))fail("unavailable")
   if(!s.includes("Book your ticket")&&Date.now()-start<21000)continue
   if(referenceOnly){
@@ -296,9 +303,19 @@ export async function alternative(c,d,op,calendar){
 // The unfiltered results can be paginated or show just one operator.
 // Use the visible airline control, and still reject mixed or marketed legs.
 const labels={CX:"Cathay Pacific",UO:"HK Express",JL:"Japan Airlines",NH:"ANA (All Nippon Airways)"}
-async function selectCarrier(page,d,op,unfiltered){
- const same=x=>x.operators.every(v=>v===op)
- const first=unfiltered.find(same)
+// Use the day’s actual services to decide which result to open first.
+// A matching time by itself is never proof of the operator. The expanded
+// itinerary, the supplier ticket and both flight numbers still have to agree.
+export function carrierOptions(list,d,op,calendar=[],now=Date.now()){
+ const same=list.filter(x=>x.operators.length===2&&x.operators.every(v=>v===op))
+ const days=[d.depart,d.back].map((date,i)=>calendar.find(day=>day.i===i&&day.date===date&&
+   day.checked<=now&&now-day.checked<86400000)?.rows.filter(leg=>leg.op===op))
+ if(!days.every(rows=>rows?.length))return same
+ const scheduled=same.filter(item=>days.every((rows,i)=>rows.some(leg=>leg.dep===item.times[2*i]&&leg.arr===item.times[2*i+1])))
+ return scheduled.length?scheduled:same
+}
+async function selectCarrier(page,d,op,unfiltered,calendar){
+ const first=carrierOptions(unfiltered,d,op,calendar)[0]
  if(first)return first
  const text=page.getByText(labels[op],{exact:true}).filter({visible:true}).first()
  const control=page.locator('button[aria-label="'+labels[op]+' only"]').first()
@@ -316,7 +333,7 @@ async function selectCarrier(page,d,op,unfiltered){
   const s=await visible(page)
   if(!host(page,"skyscanner.com.hk"))fail("unavailable")
   const list=cards(s,d)
-  const choice=list.find(same)
+  const choice=carrierOptions(list,d,op,calendar)[0]
   if(!choice)continue
   const next=JSON.stringify(choice)
   if(next===prev)return choice
@@ -337,7 +354,7 @@ export async function makeReader(browser){
   page=null
   previous=""
  }
- const read=async (d,op,show=()=>{})=>{
+ const read=async (d,op,show=()=>{},calendar=[])=>{
   if(!isPair(d,localDay(Date.now()))||!Object.hasOwn(labels,op))return {reason:"expired"}
   const dates=d.depart+"/"+d.back
   try{
@@ -356,7 +373,7 @@ export async function makeReader(browser){
     list=await search(page,d)
    }
    show("airline")
-   const item=await selectCarrier(page,d,op,list)
+   const item=await selectCarrier(page,d,op,list,calendar)
    show("flights")
    const {legs}=await providers(page,d,item)
    if(!legs.every(l=>l.op===op))fail("operator")
@@ -373,8 +390,8 @@ export async function makeReader(browser){
  }
  return {read,close:()=>ctx.close().catch(()=>{})}
 }
-export async function readCarrier(browser,d,op,show=()=>{}){
+export async function readCarrier(browser,d,op,show=()=>{},calendar=[]){
  const reader=await makeReader(browser)
- try{return await reader.read(d,op,show)}
+ try{return await reader.read(d,op,show,calendar)}
  finally{await reader.close()}
 }

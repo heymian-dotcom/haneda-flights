@@ -1,6 +1,7 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
 import {latestByCarrier} from "./publish.mjs"
+import {carrierOptions} from "./find.mjs"
 import {priorities,scan} from "./scan.mjs"
 import {plus,localDay} from "./segments.ts"
 globalThis.window={}
@@ -138,4 +139,19 @@ test("Equal cheapest trips on different dates appear together without repeating 
  assert.equal(picks[1].tag,"同樣最低")
  const fewest=trip(pair,"fewest",4603,1,5)
  assert.deepEqual(live.pick([first,extra,second,fewest]).map(x=>x.q.id),["first","second","fewest"])
+})
+test("Prefer an operating time from both days, without treating a time as flight-number evidence",()=>{
+ const candidate=(dep,backDep)=>({operators:["CX","CX"],times:[dep,"21:15",backDep,"14:25"]})
+ const go=receipt(pair,"CX").quote.legs
+ const days=go.map((leg,i)=>({i,date:leg.date,checked:now-1800,rows:[leg]}))
+ const d={depart:out,back}
+ const other={...candidate("16:30","10:10"),operators:["UO","UO"]}
+ const mixed={...candidate("16:30","10:10"),operators:["CX","JL"]}
+ const match=candidate("16:30","10:10")
+ const list=[other,mixed,candidate("19:55","10:10"),candidate("16:30","06:35"),match]
+ assert.deepEqual(carrierOptions(list,d,"CX",days,now),[match])
+ assert.deepEqual(carrierOptions(list,d,"CX",days,now+86400000),list.slice(2))
+ assert.deepEqual(carrierOptions(list,d,"CX",days.slice(1),now),list.slice(2))
+ assert.deepEqual(carrierOptions(list,d,"NH",days,now),[])
+ assert.ok(!("number" in match))
 })
