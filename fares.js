@@ -194,11 +194,11 @@ window.haneda = {
           "arr": "10:50"
         }
       ],
-      "price": 1978,
-      "base": 804,
-      "taxes": 1174,
+      "price": 1993,
+      "base": 814,
+      "taxes": 1179,
       "carryOn": 0,
-      "observedAt": 1798516884492
+      "observedAt": 1798538951895
     },
     {
       "legs": [
@@ -375,13 +375,17 @@ window.haneda = {
           "arr": "13:50"
         }
       ],
-      "price": 4278,
+      "price": 4277,
       "base": 2285,
-      "taxes": 1993,
+      "taxes": 1992,
       "carryOn": "unknown",
-      "observedAt": 1798523150423,
+      "observedAt": 1798538946504,
       "singleSaver": true,
-      "checkedBags": "unknown"
+      "checkedBags": "unknown",
+      "bagInfo": [
+        "?/2×23",
+        "?/2×23"
+      ]
     },
     {
       "legs": [
@@ -593,6 +597,37 @@ window.haneda = {
         {
           "op": "NH",
           "number": "NH814",
+          "date": "2027-02-28",
+          "arrive": "2027-02-28",
+          "dep": "00:15",
+          "arr": "05:00"
+        },
+        {
+          "op": "NH",
+          "number": "NH813",
+          "date": "2027-03-09",
+          "arrive": "2027-03-09",
+          "dep": "01:45",
+          "arr": "05:45"
+        }
+      ],
+      "price": 4614,
+      "base": 2297,
+      "taxes": 2317,
+      "carryOn": "unknown",
+      "observedAt": 1798539015066,
+      "singleSaver": true,
+      "checkedBags": "unknown",
+      "bagInfo": [
+        "?/1×23",
+        "?/1×23"
+      ]
+    },
+    {
+      "legs": [
+        {
+          "op": "NH",
+          "number": "NH814",
           "date": "2027-03-05",
           "arrive": "2027-03-05",
           "dep": "00:15",
@@ -741,6 +776,37 @@ window.haneda = {
       "bagInfo": [
         "?/2×23",
         "?/2×23"
+      ]
+    },
+    {
+      "legs": [
+        {
+          "op": "CX",
+          "number": "CX542",
+          "date": "2027-02-28",
+          "arrive": "2027-02-28",
+          "dep": "16:30",
+          "arr": "21:15"
+        },
+        {
+          "op": "CX",
+          "number": "CX543",
+          "date": "2027-03-09",
+          "arrive": "2027-03-09",
+          "dep": "10:10",
+          "arr": "14:25"
+        }
+      ],
+      "price": 7727,
+      "base": 6555,
+      "taxes": 1172,
+      "carryOn": "unknown",
+      "observedAt": 1798539007907,
+      "singleSaver": true,
+      "checkedBags": "unknown",
+      "bagInfo": [
+        "1×7/1×23",
+        "1×7/1×23"
       ]
     }
   ],

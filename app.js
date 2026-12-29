@@ -410,7 +410,7 @@
       all=cleanPrices();
       if(prior){
         const updated=byId(prior.id);
-        if(updated&&prior.observedAt!==updated.observedAt){
+        if(updated&&(prior.observedAt!==updated.observedAt||prior.previousFlight!==updated.previousFlight)){
           const scroll=dialog.scrollTop;
           details(updated,!!$("#returnCompare"));
           dialog.scrollTop=scroll;
@@ -654,6 +654,7 @@
       <div class="detailMain">
        ${backToCompare?'<button id="returnCompare" class="textBtn">返去比較</button>':""}
        <div class="leadPrice">${priceBlock(q)}<p>${priceLabel(q)} · 1 位成人</p></div>
+       ${q.previousFlight?'<p class="note">同日最新報價係另一班機。呢個班號嘅舊價未再核實。</p>':""}
        <p class="legend">${go.date.slice(0,4)} 年 · ${redText(p)} · 起降為當地時間</p>
        ${legs(q)}
        <p class="note">${md(go.arrive)} 抵達羽田，${md(ret.arrive)} 抵達香港。預計 ${p.officeETA} 到公司。</p>
@@ -825,11 +826,29 @@
     compare(comparison);
   }
   const shared=dialog.open;
+  const sharedDate=shared?(dialog.dataset.mode==="flight"?pair(byId(dialog.dataset.id)):comparison):null;
+  async function readShared(){
+    // No new search and no unrelated travel dates. A receipt for a
+    // different flight never changes the flight number in the link.
+    try{
+      const state=await live.recent([sharedDate]);
+      if(busy||!state.rows.length)return;
+      live.cache(state.rows);
+      refreshOffers(state.rows);
+      render();
+    }catch{/* The original dated information remains usable offline. */}
+  }
   let firstVisit=true;
   function onVisit(){
     if(document.visibilityState==="hidden"||typeof fetch!=="function"||location.protocol==="file:")return;
     expire();
-    if(!firstVisit||shared||dialog.open)return;
+    if(!firstVisit)return;
+    if(shared){
+      firstVisit=false;
+      if(live.pairOK(sharedDate))readShared();
+      return;
+    }
+    if(dialog.open)return;
     firstVisit=false;
     const pending=live.restore();
     if(pending)checkNow(pending);
