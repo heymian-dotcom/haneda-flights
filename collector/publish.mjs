@@ -8,12 +8,12 @@ import {holidays} from "./holidays.ts"
 const file=new URL("../fares.js",import.meta.url)
 export const previous=()=>JSON.parse(readFileSync(file,"utf8").replace(/^window\.haneda = /,"").replace(/;\s*$/,"")).quotes
 export function merge(sales,archive,expired,now){
- const keyFor=q=>q.legs.map(l=>l.date).join("/")
+ const keyFor=q=>q.legs.map(l=>l.date+"-"+l.number).join("/")
  const today=localDay(now)
  const pairs=new Map()
  let accepted=false
  for(const old of archive){
-   if(old.legs[0].date>today&&old.observedAt<=now&&now-old.observedAt<172800000&&!expired.has(keyFor(old))){
+   if(old.legs[0].date>today&&old.observedAt<=now&&now-old.observedAt<172800000&&!expired.has(old.legs.map(l=>l.date).join("/"))){
      pairs.set(keyFor(old),old)
    }
  }

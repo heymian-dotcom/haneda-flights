@@ -485,3 +485,65 @@ dialog.comparison{width:min(930px,calc(100% - 32px))}
 @media(max-width:350px){
  #airlines button{padding-inline:.39rem;font-size:.84rem}
 }
+
+/* Start a new public fare check. Work rules stay in this browser. */
+.liveTools{display:flex;align-items:center;justify-content:space-between;background:#fff;padding:.9rem 1.45rem;border:1px solid var(--rule);border-radius:0 0 19px 19px;gap:.8rem}
+.hero{border-bottom-left-radius:0;border-bottom-right-radius:0}
+#refresh{min-height:48px;min-width:185px;background:#ac342e;color:white;font-size:1rem;font-weight:680}
+#refresh:hover{background:#972b25}
+#refresh:disabled{opacity:.85}
+#chooseDates{position:relative;align-items:flex-start;justify-content:center;flex-direction:column;gap:.14rem;white-space:normal;text-align:left;line-height:1.5;padding-right:1.48rem}
+#chooseDates:after{content:"";border-right:1.8px solid #586878;border-bottom:1.8px solid #586878;width:7px;height:7px;transform:rotate(45deg);position:absolute;right:3px;top:45%}
+#howPicked{color:var(--soft);font-size:.875rem;font-weight:540}
+#routeDates{font-size:1.025rem;letter-spacing:.01em}
+#runStatus{padding:.7rem 1.1rem;background:#ecf2f4;border-radius:14px;margin-top:.8rem;color:#233f4b;font-size:.9375rem}
+.runLine,.checkRow,#explain{display:flex;justify-content:space-between;align-items:center;gap:.65rem}
+.runLine p{line-height:1.6}
+#meter{height:5px;border-radius:3px;background:#ccd9df;margin-top:.35rem}
+#barFill{border-radius:inherit;display:block;background:#2a7067;height:100%;transition:width .4s}
+#runTable{margin-top:.5rem;padding:0;border-color:#d3dfe4}
+#runTable summary{font-size:.9rem;min-height:32px;padding:.42rem 0}
+.checkRow{padding:.48rem 0;border-top:1px solid #dae3e7;font-size:.9rem;display:grid;grid-template-columns:1.1fr 1fr 1fr}
+.checkRow b{text-align:right}
+#explain{background:#fff1e5;color:#7b4223;line-height:1.55;margin-bottom:.8rem;border-radius:12px;font-size:.9rem;padding:.72rem .9rem;flex-wrap:wrap}
+#explain .textBtn{min-height:30px}
+#airlines{display:grid;align-items:stretch;grid-template-columns:repeat(5,minmax(0,1fr));padding:.15rem;margin:0;gap:.58rem}
+#airlines button{min-width:0;display:flex;flex-direction:column;gap:3px;font-size:1rem;min-height:68px;padding:.5rem .38rem;white-space:normal;border-radius:13px}
+#airlines button small{font-size:.875rem;color:var(--soft);font-weight:500;line-height:1.3}
+#airlines button[aria-pressed=true] small{color:#f1f6fb}
+#airlines button:hover{border-color:#6f8393}
+#tickets .badge{white-space:nowrap}
+.loader{width:18px;height:18px;display:inline-block;border-radius:50%;border:2px solid #ffffff70;border-top-color:white;animation:rotate .85s linear infinite}
+@media(max-width:700px){
+ .liveTools{padding:.76rem 1rem;gap:.6rem}
+ #refresh{min-width:134px;font-size:.94rem;padding-inline:1rem}
+ #routeDates{font-size:.925rem}
+ #airlines{gap:.38rem}
+ #airlines button{font-size:.9rem;min-height:60px;padding:.45rem .2rem}
+ #airlines button small{font-size:.82rem}
+ .longName{display:none}.shortName{display:inline}
+ #runStatus{padding:.62rem .82rem}
+ .runLine p,.checkRow,.runLine .textBtn{font-size:.875rem}
+}
+@media(max-width:520px){
+ #chooseDates{padding-right:.95rem}
+ #chooseDates:after{right:0;width:6px;height:6px}
+ #routeDates{font-size:.87rem}
+ #howPicked{font-size:.8rem}
+ .liveTools{padding:.69rem .9rem;gap:.4rem}
+ #refresh{min-width:112px;min-height:44px;font-size:.9rem;gap:.35rem;padding-inline:.7rem}
+ #refresh svg{width:16px}
+ #airlines{gap:.25rem}
+ #airlines button{border-radius:11px;font-size:.9rem;gap:4px;padding-inline:.1rem}
+ #airlines button small{font-size:.79rem}
+ #airlines button small{max-width:100%;text-wrap:balance}
+ .checkRow{grid-template-columns:.95fr 1.1fr .95fr;gap:.35rem;font-size:.82rem}
+ #runTable summary{font-size:.87rem}
+ .ticketTop .summary{font-size:.83rem}
+}
+@media(max-width:360px){
+ #refresh{min-width:96px}
+ #refresh svg{display:none}
+ #airlines button{font-size:.83rem}
+ #airlines button small{font-size:.75rem}
+}

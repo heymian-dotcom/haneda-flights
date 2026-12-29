@@ -25,7 +25,7 @@ export type SearchCard={index:number,price:number,operators:string[],times:strin
 export type BrowserSale=Dates&{
   market:Pair, ticket:Pair, schedule:Pair, adult:1, cabin:"economy", returnTicket:true, direct:true, currency:"HKD",
   publicFare:true, taxIncluded:true, seller:"TeaFlight",product:"Saver",price:number,base:number,taxes:number,
-  observedAt:number,checkedBags:0,carryOn:0|"unknown",personal:true
+  observedAt:number,checkedBags:0|"unknown",carryOn:0|"unknown",personal:true,bagInfo?:[string,string],singleSaver?:true
 }
 export const isPair=(d:Dates,today:string)=>!!d&&validDate(d.depart)&&validDate(d.back)&&d.depart>today&&d.depart<=plus(today,90)&&d.back>=plus(d.depart,1)&&d.back<=plus(d.depart,34)
 const city=["Hong Kong Intl","Tokyo Haneda"],iata=["HKG","HND"]
@@ -75,13 +75,18 @@ export function sellerRow(raw:string){
 // a single adult, HKD itemisation and the Saver selection. No extrapolation.
 export function sellerData(raw:string,d:Dates,when:number){
  const s=compact(raw)
- const head=s.split("Please select your ticket")[0]
+ // The agency has both a fare selection layout and a single Saver
+ // summary. Full-service fares can include luggage without a 0 kg row.
+ const single=!s.includes("Please select your ticket")
+ const head=s.split(single?" Saver HK$":"Please select your ticket")[0]
+ const verifiedSummary=single&&s.startsWith("1 Flight Info 2 Payment ")&&
+  s.split(" Saver HK$").length===2&&s.includes(" Add Contact Information ")&&s.includes(" Price Details Passenger")
  const pricing=s.split("Price Details")[1]?.split("Partner")[0]
  const saver=s.split(" Saver ")[1]?.split("Baggage Details and Refund Policy")[0]
- if(!pricing||!saver||!s.includes("Please select your ticket")||blocked(s)||excluded(s.split("Baggage Details and Refund Policy")[0]+" "+pricing)||!saver.includes("Non-refundable")||
+ if(!pricing||!saver||single&&!verifiedSummary||blocked(s)||excluded((single?s.split(" Add Contact Information ")[0]:s.split("Baggage Details and Refund Policy")[0])+" "+pricing)||!single&&!saver.includes("Non-refundable")||
     /sold out|no longer available|not available anymore|price (has )?(increased|changed)|flight (is )?unavailable|no tickets left|additional (mandatory|payment) fee|booking fee applies|separate tickets|pay with visa|credit card only|member.?s? fare|promo code required/i.test(s))return
- const m=pricing.match(new RegExp("^ Passenger ?1 Adult \\(≥ ?12 years\\) "+money+" Fare "+money+" Taxes & fees "+money+" Total "+money+" ?$"))
- const priceLine=saver.match(new RegExp("^"+money+" Personal Item .*?Check-in Bag 0 kg"))
+ const m=pricing.match(new RegExp("^ Passenger ?1 Adult \\(≥ ?12 years\\) "+money+" Fare "+money+" Taxes & fees "+money+"(?: Check-in Bag\\((?:[1-9][x×])?[1-9][0-9]?(?:kg| ?piece\\(s\\))\\) Included)? Total "+money+" ?$"))
+ const priceLine=saver.match(new RegExp("^"+money+(single?"(?: |$)":" Personal Item .*?Check-in Bag 0 kg")))
  if(!m||!priceLine||priceLine[1]!==m[1]||m[1]!==m[4]||Array.from(s.matchAll(new RegExp("Total "+money,"g"))).some(row=>row[1]!==m[4]))return
  const [price,base,taxes]=[m[1],m[2],m[3]].map(amount)
  if(![price,base,taxes].every(validAmount)||cents(price)!==cents(base)+cents(taxes))return
@@ -98,12 +103,21 @@ export function sellerData(raw:string,d:Dates,when:number){
  })
  if(!legs[0]||!legs[1])return
  const bags=s.split("Baggage Depart ")[1]?.split("Change & Refund Policy")[0]||""
+ const free=bags.split(" Return ")
+ const bagInfo=free.slice(0,2).map(l=>{
+  function pieces(label:string){
+   const match=l.match(new RegExp(label+" ([1-9]) piece\\(s\\) per person, ([1-9][0-9]?) kg/piece"))
+   return match?match[1]+"×"+match[2]:"?"
+  }
+  return pieces("Carry-on Bag")+"/"+pieces("Check-in Bag")
+ })
  const noBags=(bags.match(/Personal Item Implemented according to airline regulations Carry-on Bag No free carry-on baggage Check-in Bag No free checked baggage/g)||[]).length===2
  return {depart:d.depart,back:d.back,ticket:[legs[0],legs[1]] as Pair,adult:1,cabin:"economy",returnTicket:true,direct:true,currency:"HKD",
    publicFare:true,taxIncluded:true,seller:"TeaFlight",product:"Saver",price,base,taxes,observedAt:when,
-   checkedBags:0,carryOn:noBags?0:"unknown",personal:true} as const
+   checkedBags:single&&!noBags?"unknown":0,carryOn:noBags?0:"unknown",personal:true,...single?{singleSaver:true}:{},
+   ...bagInfo.length===2&&bagInfo.some(b=>b!=="?/?")?{bagInfo:bagInfo as [string,string]}:{}} as const
 }
-const saleKeys=new Set("depart back market ticket schedule adult cabin returnTicket direct currency publicFare taxIncluded seller product price base taxes observedAt checkedBags carryOn personal".split(" "))
+const saleKeys=new Set("depart back market ticket schedule adult cabin returnTicket direct currency publicFare taxIncluded seller product price base taxes observedAt checkedBags carryOn personal bagInfo singleSaver".split(" "))
 const segKeys=new Set("date arrive dep arr number op".split(" "))
 // Only typed public facts cross the browser boundary. Reconstruct each leg
 // independently and re-evaluate the route and dates on the receiving server.
@@ -111,7 +125,9 @@ export function saleQuote(value:unknown,now:number,archive=false){
  const x=value as BrowserSale
  if(!x||typeof x!=="object"||!isPair(x,localDay(now))||Object.keys(x).some(k=>!saleKeys.has(k)))return
  if(x.seller!=="TeaFlight"||x.product!=="Saver"||x.adult!==1||x.direct!==true||x.returnTicket!==true||x.currency!=="HKD"||x.publicFare!==true||
-    x.cabin!=="economy"||x.taxIncluded!==true||x.personal!==true||x.checkedBags!==0||(x.carryOn!==0&&x.carryOn!=="unknown")||
+    x.cabin!=="economy"||x.taxIncluded!==true||x.personal!==true||(x.checkedBags!==0&&!(x.singleSaver===true&&x.checkedBags==="unknown"))||
+    x.singleSaver!==undefined&&x.singleSaver!==true||
+    x.bagInfo!==undefined&&(!Array.isArray(x.bagInfo)||x.bagInfo.length!==2||!x.bagInfo.every(b=>typeof b==="string"&&/^(?:[1-9]×[1-9][0-9]?|\?)\/(?:[1-9]×[1-9][0-9]?|\?)$/.test(b)))||(x.carryOn!==0&&x.carryOn!=="unknown")||
     ![x.price,x.base,x.taxes].every(validAmount)||cents(x.price)!==cents(x.base)+cents(x.taxes)||
     !Number.isSafeInteger(x.observedAt)||x.observedAt>now||now-x.observedAt>=(archive?172800000:lifetime))return
  for(const pair of [x.market,x.ticket,x.schedule]){
@@ -134,5 +150,6 @@ export function saleQuote(value:unknown,now:number,archive=false){
  if(weekdays>14)return
  // No free text, user settings, links or browser state in the public record.
  return {legs:[a,b].map(({op,number,date,arrive,dep,arr})=>({op,number,date,arrive,dep,arr})),
-   price:x.price,base:x.base,taxes:x.taxes,carryOn:x.carryOn,observedAt:x.observedAt}
+   price:x.price,base:x.base,taxes:x.taxes,carryOn:x.carryOn,observedAt:x.observedAt,
+   ...x.singleSaver?{singleSaver:true,checkedBags:x.checkedBags}:{},...x.bagInfo?{bagInfo:x.bagInfo}:{}}
 }

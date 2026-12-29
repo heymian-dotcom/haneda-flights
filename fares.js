@@ -19,11 +19,11 @@ window.haneda = {
           "arr": "10:50"
         }
       ],
-      "price": 1770,
-      "base": 591,
+      "price": 1778,
+      "base": 599,
       "taxes": 1179,
       "carryOn": 0,
-      "observedAt": 1798515743727
+      "observedAt": 1798523916410
     },
     {
       "legs": [
@@ -49,6 +49,31 @@ window.haneda = {
       "taxes": 1186,
       "carryOn": 0,
       "observedAt": 1798515847393
+    },
+    {
+      "legs": [
+        {
+          "op": "UO",
+          "number": "UO628",
+          "date": "2027-02-28",
+          "arrive": "2027-03-01",
+          "dep": "19:55",
+          "arr": "00:45"
+        },
+        {
+          "op": "UO",
+          "number": "UO623",
+          "date": "2027-03-09",
+          "arrive": "2027-03-10",
+          "dep": "23:55",
+          "arr": "04:15"
+        }
+      ],
+      "price": 1928,
+      "base": 751,
+      "taxes": 1177,
+      "carryOn": "unknown",
+      "observedAt": 1798523495926
     },
     {
       "legs": [
@@ -224,6 +249,95 @@ window.haneda = {
       "taxes": 600,
       "carryOn": 0,
       "observedAt": 1798511017891
+    },
+    {
+      "legs": [
+        {
+          "op": "JL",
+          "number": "JL28",
+          "date": "2027-02-28",
+          "arrive": "2027-02-28",
+          "dep": "00:10",
+          "arr": "05:00"
+        },
+        {
+          "op": "JL",
+          "number": "JL29",
+          "date": "2027-03-09",
+          "arrive": "2027-03-09",
+          "dep": "09:35",
+          "arr": "13:50"
+        }
+      ],
+      "price": 4278,
+      "base": 2285,
+      "taxes": 1993,
+      "carryOn": "unknown",
+      "observedAt": 1798523150423,
+      "singleSaver": true,
+      "checkedBags": "unknown"
+    },
+    {
+      "legs": [
+        {
+          "op": "CX",
+          "number": "CX542",
+          "date": "2027-03-03",
+          "arrive": "2027-03-03",
+          "dep": "16:30",
+          "arr": "21:15"
+        },
+        {
+          "op": "CX",
+          "number": "CX543",
+          "date": "2027-03-09",
+          "arrive": "2027-03-09",
+          "dep": "10:10",
+          "arr": "14:25"
+        }
+      ],
+      "price": 4445,
+      "base": 3268,
+      "taxes": 1177,
+      "carryOn": "unknown",
+      "observedAt": 1798523886522,
+      "singleSaver": true,
+      "checkedBags": "unknown",
+      "bagInfo": [
+        "1×7/1×23",
+        "1×7/1×23"
+      ]
+    },
+    {
+      "legs": [
+        {
+          "op": "NH",
+          "number": "NH814",
+          "date": "2027-03-03",
+          "arrive": "2027-03-03",
+          "dep": "00:15",
+          "arr": "05:00"
+        },
+        {
+          "op": "NH",
+          "number": "NH813",
+          "date": "2027-03-09",
+          "arrive": "2027-03-09",
+          "dep": "01:45",
+          "arr": "05:45"
+        }
+      ],
+      "price": 4717,
+      "base": 4254,
+      "taxes": 463,
+      "carryOn": "unknown",
+      "observedAt": 1798523977875,
+      "singleSaver": true,
+      "checkedBags": "unknown",
+      "bagInfo": [
+        "?/1×23",
+        "?/1×23"
+      ]
     }
   ],
   "holidays": [

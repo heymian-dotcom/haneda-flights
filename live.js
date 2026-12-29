@@ -1,0 +1,117 @@
+"use strict";
+window.liveFares=(()=>{
+  const endpoint="https://haneda-live-fares.naoiyuki.chatgpt.site";
+  const operators=["UO","CX","JL","NH"];
+  const phases={
+    waiting:"等候查價",search:"搜尋直航",airline:"篩選班次",flights:"核對班號",checkout:"核實連稅價",schedule:"對照班表",
+    unavailable:"來源未連上",timeout:"查價逾時",incomplete:"資料未齊",operator:"班號未吻合",unmatched:"班表未吻合",
+    notListed:"未見直航報價",tax:"稅費未確認",expired:"票價已變",challenge:"網站要求驗證",paused:"暫停查價",verified:"已核價"
+  };
+  const ongoing=["waiting","search","airline","flights","checkout","schedule"];
+  const dateOK=d=>typeof d==="string"&&/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+  const pairOK=s=>typeof s==="string"&&s.length===21&&s[10]==="/"&&s.split("/").every(dateOK)&&s.slice(0,10)<s.slice(11);
+  const idOK=id=>typeof id==="string"&&/^[0-9a-f-]{36}$/.test(id);
+  const min=t=>60*Number(t.slice(0,2))+Number(t.slice(3));
+  const total=v=>Number.isFinite(v)&&v>0&&v<200000&&Math.round(100*v)/100===v;
+  function validate(q,op,date,start){
+    if(!operators.includes(op)||!pairOK(date)||!q||!Array.isArray(q.legs)||q.legs.length!==2||
+       ![q.price,q.base,q.taxes].every(total)||Math.round(100*q.price)!==Math.round(100*q.base)+Math.round(100*q.taxes)||
+       !Number.isSafeInteger(q.observedAt)||q.observedAt<start||q.observedAt>Date.now()+30000||
+       ![0,"unknown"].includes(q.carryOn))return;
+    if(q.singleSaver&&![0,"unknown"].includes(q.checkedBags))return;
+    if(q.bagInfo&&(!Array.isArray(q.bagInfo)||q.bagInfo.length!==2||q.bagInfo.some(x=>typeof x!=="string"||!/^(?:[1-9]×[1-9][0-9]?|\?)\/(?:[1-9]×[1-9][0-9]?|\?)$/.test(x))))return;
+    const legs=[];
+    for(const [i,l] of q.legs.entries()){
+      if(!l||l.op!==op||typeof l.number!=="string"||l.number.slice(0,2)!==op||!/^..[1-9]\d{0,3}$/.test(l.number)||
+        l.date!==date.split("/")[i]||!dateOK(l.arrive)||![l.dep,l.arr].every(t=>typeof t==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)))return;
+      const extra=Number(l.arr<l.dep);
+      const minutes=min(l.arr)-min(l.dep)+(i?60:-60)+1440*extra;
+      if(minutes<150||minutes>410||Date.parse(l.arrive)-Date.parse(l.date)!==extra*86400000)return;
+      legs.push({op,number:l.number,date:l.date,arrive:l.arrive,dep:l.dep,arr:l.arr});
+    }
+    return {legs,price:q.price,base:q.base,taxes:q.taxes,carryOn:q.carryOn,observedAt:q.observedAt,
+      singleSaver:q.singleSaver===true,checkedBags:q.checkedBags,bagInfo:q.bagInfo};
+  }
+  function parse(res,expected){
+    if(!idOK(res?.id)||!Number.isSafeInteger(res.started)||!Number.isSafeInteger(res.updated)||
+      !["queued","running","done"].includes(res.status)||!Array.isArray(res.dates)||
+      res.dates.length<1||res.dates.length>2||!res.dates.every(pairOK)||
+      JSON.stringify(expected)!==JSON.stringify(res.dates))throw Error("invalid");
+    const rows=res.dates.flatMap(date=>operators.map(op=>{
+      const row=res.rows?.find(v=>v.op===op&&v.date===date);
+      const phase=row&&Object.hasOwn(phases,row.phase)?row.phase:"waiting";
+      const quote=phase==="verified"?validate(row.quote,op,date,res.started):null;
+      if(quote&&(!Number.isSafeInteger(row.scheduleAt)||row.scheduleAt<res.started-86400000||row.scheduleAt>res.updated+10000))return {date,op,phase:"unmatched"};
+      if(quote)quote.scheduleAt=row.scheduleAt;
+      return {date,op,phase:(phase==="verified"&&!quote)||(ongoing.includes(phase)&&res.status==="done")?"incomplete":phase,quote};
+    }));
+    return {id:res.id,started:res.started,updated:res.updated,status:res.status,dates:res.dates,rows};
+  }
+  async function request(path,method="GET",body){
+    const ctrl=new AbortController(),stop=setTimeout(()=>ctrl.abort(),18000);
+    try{
+      const response=await fetch(endpoint+path,{method,body,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:ctrl.signal});
+      const data=await response.json();
+      if(!response.ok)throw Error(data.error||"offline");
+      return data;
+    }finally{clearTimeout(stop);}
+  }
+  const memory="haneda.current";
+  function remember(value){
+    try{if(value)sessionStorage.setItem(memory,JSON.stringify(value));else sessionStorage.removeItem(memory);}catch{}
+  }
+  function restore(){
+    try{
+      const data=JSON.parse(sessionStorage.getItem(memory));
+      if(idOK(data.id)&&data.dates.every(pairOK)&&data.at>Date.now()-840000)return data;
+    }catch{}
+  }
+  async function run(dates,update,resume=null){
+    if(!dates.length||!dates.every(pairOK))throw Error("dates");
+    if(!resume)remember(null);
+    const start=resume||await request("/search","POST",JSON.stringify({dates}));
+    if(!idOK(start.id))throw Error("invalid");
+    const bookmark={id:start.id,dates,at:resume?.at||Date.now()};
+    remember(bookmark);
+    let result=resume?null:parse(start,dates),failures=0;
+    let lastChange="";
+    for(;;){
+      if(result){
+        if(result.id!==bookmark.id)throw Error("invalid");
+        const fingerprint=JSON.stringify([result.status,result.rows]);
+        if(lastChange!==fingerprint)update(result);
+        lastChange=fingerprint;
+        if(result.status==="done")return result;
+        if(Date.now()-result.updated>80000)throw Error("offline");
+        await new Promise(resolve=>setTimeout(resolve,3600));
+      }
+      if(Date.now()-bookmark.at>=840000)throw Error("expired");
+      try{
+        result=parse(await request("/result?id="+bookmark.id),dates);
+        failures=0;
+      }catch(e){
+        if(e.message==="expired"||e.message==="invalid"||++failures>=3)throw e;
+        await new Promise(resolve=>setTimeout(resolve,3600));
+      }
+    }
+  }
+  function pick(choices){
+    const price=[...choices].sort((a,b)=>a.price-b.price||a.p.leave-b.p.leave);
+    const leave=[...price].sort((a,b)=>a.p.leave-b.p.leave||a.price-b.price);
+    const result=[];
+    const push=(q,tag)=>{
+      if(q&&!result.some(x=>x.q.id===q.id))result.push({q,tag});
+    };
+    if(price.length===1)push(price[0],"已核價");
+    else if(price.length){
+      push(price[0],price[0]===leave[0]?"最平兼慳假":"最低價");
+      push(leave[0],"最慳假");
+      for(const q of price){
+        if(result.length>=3)break;
+        if(!result.some(x=>x.q.op===q.op))push(q,"");
+      }
+    }
+    return result;
+  }
+  return {run,restore,remember,operators,ongoing,phases,pick,parse,pairOK,validate};
+})();

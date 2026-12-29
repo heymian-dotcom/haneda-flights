@@ -1,5 +1,6 @@
 import {combine,saveBoard,readBoard} from "./board.mjs"
-import {launch,publicContext,find,operating,alternative,reason} from "./find.mjs"
+import {launch} from "./find.mjs"
+import {scan} from "./scan.mjs"
 import {localDay,plus} from "./segments.ts"
 import {isPair} from "./browser.ts"
 import {previous,publish,summary} from "./publish.mjs"
@@ -15,60 +16,47 @@ function candidates(){
  const available=last.map(({legs:[a,b]})=>pair(a.date,b.date)).filter(d=>isPair(d,today))
  const ten=available.find(d=>Math.round((Date.parse(d.back)-Date.parse(d.depart))/86400000)===9)
  const seed=Math.floor(Date.now()/28800000)
- const picks=[available[0],ten,byDates(12+seed*13%77,4+seed%4),byDates(7+seed*7%81,9),byDates(17+seed*11%70,15),...available]
+ const rotate=[byDates(12+seed*13%77,4+seed%4),byDates(7+seed*7%81,9),byDates(17+seed*11%70,15)]
+ const picks=[available[0],ten,rotate[seed%3],...rotate,...available]
  const seen=new Set()
  return picks.filter(d=>{
    if(!d||seen.has(d.depart+d.back))return false
    seen.add(d.depart+d.back)
    return true
- }).slice(0,5)
+ }).slice(0,3)
 }
 const dates=requested.length?requested.map(s=>pair(...s.split("/"))):candidates()
 if(dates.length>12||requested.some(s=>!/^\d{4}-\d\d-\d\d\/\d{4}-\d\d-\d\d$/.test(s))||dates.some(d=>!isPair(d,today))){
  throw Error("Use up to 12 outbound/return pairs YYYY-MM-DD/YYYY-MM-DD within the next 90 departure days.")
 }
-const board=readBoard(),sales=[],expired=new Set(),visited=new Set()
-let newSchedule=false
+const board=readBoard()
 const browser=await launch()
-try {
- const context=await publicContext(browser)
+const began=Date.now()
+let changed=false
+try{
  for(const d of dates){
-   const result=await find(browser,d,stage=>console.log(d.depart,d.back,stage),context)
-   if(result.sale){
-     console.log(d.depart,d.back,"verified HKD",result.sale.price)
-     sales.push(result.sale)
-   }else console.log(d.depart,d.back,result.reason)
-   if(result.reason==="expired")expired.add(d.depart+"/"+d.back)
-   if(result.status.some(x=>x.status==="challenge"))break
-   try{
-     const calendar=result.calendar
-     // Check the independent public calendar even if a storefront returned
-     // no usable offer. A missing price stays missing.
-     for(const i of [0,1]){
-       if(calendar.some(x=>x.i===i))continue
-       const rows=await operating(context,d,i)
-       calendar.push({i,date:i?d.back:d.depart,rows,checked:Date.now()})
-     }
-     const op=result.carriers.find(op=>!visited.has(op))||result.carriers[0]
-     let offer
-     if(op){
-       visited.add(op)
-       offer=await alternative(context,d,op,calendar).catch(e=>{
-         if(reason(e)==="challenge")throw e
-       })
-     }
-     combine(board,calendar,offer)
-     newSchedule=true
-     console.log(d.depart,"timetables checked",offer?"and price reference "+op:"")
-   }catch(e){
-     if(reason(e)==="challenge")break
-     console.log(d.depart,"no additional calendar")
+   if(Date.now()-began>23*60000){
+     console.log("Stopping after completed pairs before the scheduled runner deadline.")
+     break
    }
+   const before=board.calendar.map(x=>x.checked)
+   const outcome=await scan(browser,[d.depart+"/"+d.back],structuredClone(board.calendar),()=>{},{maxScheduleAge:0})
+   const updated=outcome.calendar.filter(x=>!before.includes(x.checked))
+   if(updated.length){
+     combine(board,updated)
+     saveBoard(board)
+     changed=true
+   }
+   for(const row of outcome.rows)console.log(d.depart,d.back,row.op,row.phase,row.quote?.price||"")
+   if(outcome.sales.length){
+     summary(publish(outcome.sales))
+     changed=true
+   }
+   if(outcome.rows.some(x=>["challenge","paused"].includes(x.phase)))break
    if(d!==dates.at(-1))await wait(3000)
  }
 }finally{await browser.close()}
-if(newSchedule)saveBoard(board)
-if(!sales.length){
- console.warn("No new verified prices. Existing timestamps and files unchanged.")
- if(!newSchedule)process.exitCode=2
-}else summary(publish(sales,Date.now(),expired))
+if(!changed){
+ console.warn("No new verified prices or timetables. Timestamps unchanged.")
+ process.exitCode=2
+}

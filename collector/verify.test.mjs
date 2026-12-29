@@ -9,7 +9,7 @@ function structure(q){
  const {legs,...values}=q
  return {...values,depart:legs[0].date,back:legs[1].date,market:structuredClone(legs),schedule:structuredClone(legs),ticket:structuredClone(legs),
     adult:1,cabin:"economy",returnTicket:true,direct:true,currency:"HKD",publicFare:true,taxIncluded:true,
-    seller:"TeaFlight",product:"Saver",checkedBags:0,personal:true}
+    seller:"TeaFlight",product:"Saver",checkedBags:q.checkedBags??0,personal:true}
 }
 test("Every public row passes the fare and segment checks",()=>{
  assert.ok(data.quotes.length)

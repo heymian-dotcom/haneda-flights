@@ -6,6 +6,12 @@
 
 「返工 / WFH」可改返工、收工時間及交通緩衝。每週最多安排一次 WFH，只限旅程頭尾，同週優先回程。跨夜航班按實際抵港日計。設定同收藏留喺自己瀏覽器，分享連結只帶航班識別同排列次序。
 
+### 即時查四間
+
+[直接查價](https://heymian-dotcom.github.io/haneda-flights/) 會另開一輪公開網頁查詢，逐間核對香港快運、國泰、日本航空、ANA。指定一對日期就只查該組，未指定時按目前選擇自動揀最多兩組，優先低價同少請假嘅日期。只傳送日期，WFH 同返工條件留喺用戶嘅瀏覽器。
+
+每間揀按價格排列嘅首個合資格來回選項，比對展開嘅去回詳情、TeaFlight 售票頁及 24 小時內核過嘅當日營運班表。實際以供應商出票前確認為準。未能確認、驗證失敗或者服務離線時，舊價唔會當今輪報價。下表係發佈時嘅快照。
+
 <!-- board -->
 ### 香港 ⇄ 東京羽田 · 已查報價
 
@@ -13,8 +19,9 @@
 
 | 出發及回程日期 | 去程 HKG → HND | 回程 HND → HKG | 來回連稅 | 查價時間（香港） |
 | --- | --- | --- | ---: | --- |
-| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,770** | 2026-12-29 11:42 |
+| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,778** | 2026-12-29 13:58 |
 | [2027-02-23 至 2027-03-02](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270223/20270302?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO624　23:55–04:45 +1 | UO625　06:35–10:50 | **HK$1,917** | 2026-12-29 11:44 |
+| [2027-02-28 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270228/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO623　23:55–04:15 +1 | **HK$1,928** | 2026-12-29 13:51 |
 | [2027-02-25 至 2027-03-01](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270225/20270301?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,939** | 2026-12-29 10:31 |
 | [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO623　23:55–04:15 +1 | **HK$1,940** | 2026-12-29 10:59 |
 | [2027-01-31 至 2027-02-05](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270131/20270205?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO623　23:55–04:15 +1 | **HK$1,944** | 2026-12-29 10:22 |
@@ -22,17 +29,20 @@
 | [2027-02-28 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270228/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,978** | 2026-12-29 12:01 |
 | [2027-01-24 至 2027-02-08](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270124/20270208?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO622　17:55–22:45 | UO625　06:35–10:50 | **HK$2,437** | 2026-12-29 11:07 |
 | [2027-01-16 至 2027-01-20](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270116/20270120?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$2,542** | 2026-12-29 10:23 |
+| [2027-02-28 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270228/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | JL28　00:10–05:00 | JL29　09:35–13:50 | **HK$4,278** | 2026-12-29 13:45 |
+| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | CX542　16:30–21:15 | CX543　10:10–14:25 | **HK$4,445** | 2026-12-29 13:58 |
+| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | NH814　00:15–05:00 | NH813　01:45–05:45 | **HK$4,717** | 2026-12-29 13:59 |
 <!-- end board -->
 
 為一位成人比較香港（HKG）及東京羽田（HND）之間的直航經濟艙來回票。介面以香港時間標示查價時間，航班起降時間則為當地時間，跨日到埗顯示 +1。
 
-下表的售票頁報價來自 Skyscanner 的行程、TeaFlight Saver 的連稅總額，以及 FlightConnections 兩程的當日班表。售票與實際營運的班號、日期和時刻必須一致。排除聯營、轉機、成田、拆票及指定優惠。只比較已核對的日期及供應商，沒有確認航空公司官網最低價。票價和座位以付款前的訂票頁為準。
+上表的售票頁報價來自 Skyscanner 的行程、TeaFlight Saver 的連稅總額，以及 FlightConnections 兩程的當日班表。售票與實際營運的班號、日期和時刻必須一致。排除聯營、轉機、成田、拆票及指定優惠。只比較已核對的日期及供應商，沒有確認航空公司官網最低價。票價和座位以付款前的訂票頁為準。
 
 公開分享版只載入航班及票價資料。收藏只儲存在此瀏覽器。首頁景色採用 [Unsplash 相片](https://images.unsplash.com/photo-1528164344705-47542687000d)，按 [Unsplash 授權](https://unsplash.com/license) 使用。
 
 ## 使用
 
-下載整份專案並解壓，打開 `index.html` 就可以查看、排列及收藏。GitHub Pages 使用 main 分支根目錄。網站顯示發佈時取得的公開報價，15 分鐘後標示為舊報價，48 小時後自動隱藏。重新載入不會直接向供應商查價。
+下載整份專案並解壓，打開 `index.html` 就可以查看、排列及收藏。GitHub Pages 使用 main 分支根目錄。網站顯示發佈時取得的公開報價，15 分鐘後標示為舊報價，48 小時後自動隱藏。即時查價要喺 GitHub Pages 上用，另需已連線嘅查價服務。
 
 ## 維護票價
 
@@ -42,4 +52,11 @@
 
 ### 自動更新
 
-[查看 GitHub Actions 執行記錄](https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml) · 每日約香港時間 08:17、14:17、20:17 嘗試查價。只在公開儲存庫的 main 分支執行，排隊可能有延誤。網站的重新載入會讀取已發佈的資料。瀏覽器若遇到驗證或缺少連稅票價，該次查詢不會產生新價。仍在 48 小時內的上次查價紀錄保留原有時間，之後只顯示近期核對過、未出發的班表供參考。班表超過 14 日亦會隱藏。自動重查會嘗試不同航空公司的行程，只有與營運班表一致的明細及同一來回總額才可列為比價網參考。
+[查看 GitHub Actions 執行記錄](https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml) · 每日約香港時間 08:17、14:17、20:17 嘗試查價。只在公開儲存庫的 main 分支執行，排隊可能有延誤。網站的重新載入會讀取已發佈的資料。瀏覽器若遇到驗證或缺少連稅票價，該次查詢不會產生新價。仍在 48 小時內的上次查價紀錄保留原有時間，之後只顯示近期核對過、未出發的班表供參考。班表超過 14 日亦會隱藏。自動重查同樣按四間航司逐間核對。
+
+
+### 即時服務與限制
+
+GitHub Pages 提供公開介面。即時查價服務使用獨立佇列及隔離嘅瀏覽器工作程序，同一時間處理一輪，同組查詢共用進度。工作程序只接受指定航線、符合日期限制嘅任務。瀏覽器服務休眠或外部網站驗證時，無法保證查價成功。一般要幾分鐘。只會推薦今輪 15 分鐘內核實嘅售票頁總額，唔會自動落單或輸入旅客資料。若無有效報價，可另睇上次結果。
+
+推薦按實際連稅價及請假日數排序。最低價相同時揀較少假，最慳假相同時揀較低價，再提供其他航司作比較。未核實全部供應商、官網或全部日期，唔保證全市場最低。

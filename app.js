@@ -189,16 +189,150 @@
     $("#selection").textContent="已揀 "+selected.size+" / 3 組";
     $("#openCompare").textContent=selected.size===1?"比較同日航班":"比較航班";
   }
+  const live=window.liveFares;
+  let batch=null,liveView=false,busy=false,failure="",queries=[],limitLive=3;
+  const currentRows=()=>batch?.rows||[];
+  const liveKey=q=>currentRows().some(r=>r.quote&&key(r.quote)===q.id&&r.quote.observedAt===q.observedAt);
+  function scoped(){
+    if(onlySaved)return all.filter(q=>saved.has(q.id));
+    return liveView?all.filter(q=>liveKey(q)&&fresh(q)):all;
+  }
+  const eligibleDates=()=>{
+    if(filters.date)return [filters.date];
+    if(filters.out&&filters.back)return [filters.out+"/"+filters.back];
+    const relax={...filters,source:"any",max:0};
+    const within=q=>(!filters.out||q.legs[0].date===filters.out)&&(!filters.back||q.legs[1].date===filters.back);
+    const candidates=all.filter(q=>matches(q,relax));
+    const sorted=candidates.filter(q=>q.price).sort((a,b)=>a.price-b.price||a.p.leave-b.p.leave);
+    const quick=[...candidates].sort((a,b)=>a.p.leave-b.p.leave||(a.price??Infinity)-(b.price??Infinity)||Math.abs(a.days-10)-Math.abs(b.days-10));
+    const ready=sorted.length?sorted:all.filter(q=>q.price&&within(q)).sort((a,b)=>a.price-b.price);
+    const picks=[ready[0],quick.find(q=>!ready[0]||pair(q)!==pair(ready[0])),...ready,...quick].filter(Boolean);
+    const keys=[...new Set(picks.map(pair))].slice(0,2);
+    if(keys.length)return keys;
+    const possible=dateKeys.filter(d=>(!filters.out||d.startsWith(filters.out))&&(!filters.back||d.endsWith(filters.back)));
+    if(possible.length)return possible.slice(0,2);
+    const day=hk(Date.now()).slice(0,10);
+    const length=Math.max(filters.minDays,Math.min(filters.maxDays||10,10))-1;
+    return [28,56].map(n=>P.add(day,n)+"/"+P.add(day,n+length));
+  };
+  const phaseText=(row)=>live.phases[row.phase]||"未核實";
+  function reasons(q){
+    const f=filters,p=q.p,bad=[];
+    if(f.max&&q.price>f.max)bad.push("超過 HK$"+cash(f.max)+" 上限");
+    if(f.date&&pair(q)!==f.date||f.out&&q.legs[0].date!==f.out||f.back&&q.legs[1].date!==f.back)bad.push("日期不符");
+    if(p.leave>f.leave)bad.push("要請 "+p.leave+" 日假，超過 "+f.leave+" 日上限");
+    if(p.days<f.minDays||f.maxDays&&p.days>f.maxDays)bad.push("行程日數不符");
+    if(f.office&&minute(q.legs[0].dep)<P.rules(rules).ready)bad.push("早過收工後最早起飛時間 "+P.clock(P.rules(rules).ready));
+    if(f.offline&&p.wifiDays)bad.push("要靠機上 Wi-Fi 返工");
+    if(f.arrival!=="any"&&!matches(q,{...defaults,arrival:f.arrival}))bad.push("抵港返工條件不符");
+    if(f.publicHoliday&&!p.holidays)bad.push("無跨公假");
+    if(f.red!=="any"&&!matches(q,{...defaults,red:f.red}))bad.push("紅眼機條件不符");
+    if(f.official&&!q.official)bad.push("無兩程官網班表對照");
+    if(f.source!=="any"&&!matches(q,{...defaults,source:f.source}))bad.push("報價來源或時效不符");
+    return bad;
+  }
+  function airlineButtons(){
+    const group=scoped();
+    $("#airlines").innerHTML=["",...ops].map(op=>{
+      const rows=currentRows().filter(r=>!op||r.op===op);
+      const candidates=group.filter(q=>q.price&&q.type==="seller"&&(!op||q.op===op));
+      const offers=candidates.filter(q=>matches(q,{...filters,op})).sort((a,b)=>Number(fresh(b))-Number(fresh(a))||a.price-b.price);
+      const best=offers[0];
+      const pending=rows.find(r=>live.ongoing.includes(r.phase)&&r.phase!=="waiting")||rows.find(r=>r.phase==="waiting");
+      let text;
+      if(best)text=(fresh(best)?"":"上次 ")+"$"+cash(best.price);
+      else if(candidates.length)text="篩選已隱藏";
+      else if(liveView&&failure)text="未能確認";
+      else if(liveView&&busy&&pending)text=phaseText(pending);
+      else if(liveView&&busy)text="等候查價";
+      else if(liveView&&rows.length)text=rows.some(r=>r.quote)?"報價已過期":phaseText(rows[0]);
+      else if(group.some(q=>q.op===op&&q.type==="market"))text="有參考價";
+      else text="未核價";
+      return `<button data-op="${op}" aria-pressed="${filters.op===op}">
+       <span class="longName">${op?opName(op):"全部航司"}</span><span class="shortName">${({UO:"快運",CX:"國泰",JL:"日航",NH:"ANA"})[op]||op||"全部"}</span>
+       <small>${text}</small></button>`;
+    }).join("");
+  }
+  function statusPanel(){
+    const bar=$("#refresh");
+    bar.disabled=busy;
+    bar.innerHTML=(busy?'<span class="loader"></span>':icon("refresh",18))+(busy?"查價中…":"即時查四間");
+    const rows=currentRows(),dates=busy||liveView?queries:eligibleDates();
+    $("#routeDates").textContent=dates.map(s=>s.split("/").map(short).join(" – ")).join("、");
+    $("#howPicked").textContent=filters.date||filters.out||filters.back?"已選來回日期":"自動揀日子";
+    const complete=rows.filter(x=>!live.ongoing.includes(x.phase)).length;
+    const got=rows.filter(x=>x.quote&&fresh(x.quote)).length;
+    const label=busy?(rows.length?"已查 "+complete+" / "+rows.length+" 組，核到 "+got+" 組連稅價。":"正在連接查價服務…"):
+      failure||(!batch?"":"今輪核到 "+got+" / "+rows.length+" 組近期連稅價。");
+    const panel=$("#runStatus");
+    panel.hidden=!busy&&!batch&&!failure;
+    $("#runText").textContent=label;
+    $("#barFill").style.width=(busy?Math.max(4,100*complete/(rows.length||1)):100)+"%";
+    $("#meter").hidden=!busy;
+    $("#history").hidden=!batch&&!failure&&!busy;
+    $("#history").textContent=liveView?"睇過往報價":"睇今輪結果";
+    $("#runTable").hidden=!rows.length;
+    const open=$("#runTable").open;
+    $("#runTable").innerHTML=rows.length?'<summary>查價明細</summary>'+rows.map(row=>
+       `<div class="checkRow"><span>${opName(row.op)}</span><span>${row.date.split("/").map(short).join(" – ")}</span><b>${row.quote?(fresh(row.quote)?"HK$"+cash(row.quote.price):"報價已過期"):!busy&&live.ongoing.includes(row.phase)?"未完成":phaseText(row)}</b></div>`).join(""):"";
+    $("#runTable").open=open;
+  }
+  function explain(visible){
+    const el=$("#explain"),op=filters.op;
+    el.replaceChildren();el.hidden=true;
+    if(onlySaved||visible.some(q=>q.type==="seller"&&q.price))return;
+    const possible=scoped().filter(q=>q.type==="seller"&&q.price&&(!op||q.op===op)).sort((a,b)=>a.price-b.price);
+    const hidden=possible[0];
+    const why=hidden&&reasons(hidden);
+    if(why?.length){
+      const msg=document.createElement("span");
+      msg.textContent=names(hidden)+" "+numbers(hidden)+" · "+priceLabel(hidden)+" "+priceText(hidden)+"，"+why.join("、")+"。";
+      const clear=document.createElement("button");
+      clear.textContent=op?"睇返"+opName(op):"放寬篩選";
+      clear.className="textBtn";
+      clear.onclick=()=>{filters={...defaults,op};store("filters",filters);render();};
+      el.append(msg,clear);el.hidden=false;
+    }else if(op){
+      const row=currentRows().find(r=>r.op===op);
+      el.textContent=liveView&&row?(opName(op)+" · "+(row.quote?"已過 15 分鐘，請再查價。":phaseText(row)+"。未核到價唔代表冇航班。")):
+        "暫時未有符合條件嘅"+opName(op)+"售票頁總額。可以撳「即時查四間」再核價。";
+      el.hidden=false;
+    }
+  }
+  function accept(next){
+    batch=next;
+    for(const {quote:q} of next.rows){
+      if(!q)continue;
+      const idx=original.findIndex(x=>key(x)===key(q));
+      if(idx<0)original.push(q);
+      else if(original[idx].observedAt<=q.observedAt)original[idx]=q;
+    }
+    all=cleanPrices();
+    render();
+  }
+  async function checkNow(resume){
+    if(busy)return;
+    queries=resume?.dates||eligibleDates();
+    busy=true;batch=null;failure="";liveView=true;onlySaved=false;selected.clear();limitLive=3;
+    render();
+    try{
+      await live.run(queries,accept,resume);
+    }catch(e){
+      const messages={dates:"請檢查來回日期。",busy:"查價服務正處理另一組日期，請稍後再試。",cooldown:"頭先先查過，請稍等片刻再試。",expired:"今輪已逾時，請重新查價。",invalid:"未能確認資料來源，請再試。"};
+      failure=messages[e.message]||"查價服務暫時未連上，未能完成今輪查價。";
+      live.remember(null);
+    }finally{busy=false;render();}
+  }
+
   let shown=6,tableLimit=4;
   function render(){
-    const filtered=all.filter(q=>(!onlySaved||saved.has(q.id))&&matches(q,filters));
+    const filtered=scoped().filter(q=>matches(q,filters));
     const active=countFilters(filters);
     const count=all.filter(q=>saved.has(q.id)).length;
-    const opList=["",...ops];
-    $("#airlines").innerHTML=opList.map(op=>`<button data-op="${op}" aria-pressed="${filters.op===op}"><span class="longName">${op?opName(op):"全部航司"}</span><span class="shortName">${({UO:"快運",CX:"國泰",JL:"日航",NH:"ANA"})[op]||op||"全部航司"}</span></button>`).join("");
+    airlineButtons();statusPanel();explain(filtered);
     $("#favorites").innerHTML=icon("heart",18,onlySaved)+'收藏<span class="count">'+(count||"")+'</span>';
     $("#favorites").setAttribute("aria-pressed",String(onlySaved));
-    $("#title").textContent=onlySaved?"收藏航班":filters.op?filters.op+" 航班":"推薦航班";
+    $("#title").textContent=onlySaved?"收藏航班":filters.op?({UO:"快運",CX:"國泰",JL:"日航",NH:"ANA"})[filters.op]||"推薦航班":liveView?"今輪推薦":"推薦航班";
     $("#filters").innerHTML=icon("filter",17)+"篩選"+(active?" ("+active+")":"");
     $("#quick").textContent=rules.start+" – "+rules.finish+" · "+(rules.allowWFH?"每週 1 日 WFH":"不安排 WFH")+" · 最多請假 "+filters.leave+" 日";
     $("#quick").title="更改返工及 WFH";
@@ -212,8 +346,26 @@
     const note=[seller.length&&seller.length+" 組售票頁",market&&market+" 組比價網參考",unpriced.length&&unpriced.length+" 組班表"].filter(Boolean).join(" · ");
     $("#scope").textContent=note+(priced.length?"。超過 15 分鐘標為舊價，訂票前請再確認。":unpriced.length?"。未有可核實票價，班表只供比較。":"");
     let html="";
+    if(liveView&&!onlySaved){
+      const picks=live.pick(priced);
+      const top=picks.map(x=>x.q.id);
+      const results=sort==="price"?[...picks.map(x=>x.q),...priced.filter(q=>!top.includes(q.id))]:priced;
+      $("#scope").textContent=priced.length?"只計今輪符合條件嘅售票頁連稅價，已按你嘅返工設定扣假。":"";
+      html=results.slice(0,limitLive).map(q=>ticket(q,picks.find(x=>x.q.id===q.id)?.tag||"")).join("");
+      if(results.length>limitLive)html+='<button class="secondary expand" id="moreLive">再睇 '+(results.length-limitLive)+' 組即時報價</button>';
+      if(!results.length){
+        const heading=busy?"正在逐間核對航班":failure?"未能完成查價":scoped().length?"今輪未有符合條件嘅航班":"今輪暫時未有已核實票價";
+        const info=busy?"有新結果就會即刻顯示，你可以繼續改篩選。":failure?"上次報價保留喺過往紀錄。":"可以睇查價明細，或者更改日期再查。";
+        html='<div class="zero"><h3>'+heading+'</h3><p>'+info+'</p></div>';
+      }
+      list.innerHTML=html;updateTray();return;
+    }
     if(priced.length){
-      const displayed=priced.slice(0,shown);
+      // Include each operator in the default preview, including CX even
+      // when several cheaper departures occupy the first page.
+      const preview=priced.filter((q,i)=>priced.findIndex(x=>x.op===q.op)===i);
+      const arranged=sort==="price"&&!filters.op&&!onlySaved?[...preview,...priced.filter(q=>!preview.includes(q))]:priced;
+      const displayed=arranged.slice(0,shown);
       html=displayed.map((q,i)=>ticket(q,i===0&&priced.length>1?(sort==="price"?(quality(q)===0?(priced.filter(x=>quality(x)===0).length>1?"近期最低":"近期核價"):q.type==="market"?"參考價":"舊價最低"):sort==="work"?"最慳假":score(q)<=2?"約十日":""):"")).join("");
       if(priced.length>shown)html+='<button class="secondary expand" id="more">再睇 '+(priced.length-shown)+' 組報價</button>';
     }
@@ -266,7 +418,9 @@
       const x=read(),bad=x.maxDays&&x.minDays>x.maxDays;
       $("#invalid").textContent=bad?"最長行程唔可以短過最短行程。":"";
       $("#apply").disabled=!!bad;
-      $("#apply").textContent="套用篩選 · "+all.filter(q=>matches(q,x)).length+" 組";
+      const same=x.date===filters.date&&x.out===filters.out&&x.back===filters.back;
+      const pool=liveView&&same&&!onlySaved?scoped():all;
+      $("#apply").textContent="套用篩選 · "+pool.filter(q=>matches(q,x)).length+" 組";
     }
     form.oninput=e=>{
       if(e.target.name==="date")el.out.value=el.back.value="";
@@ -275,7 +429,7 @@
     };
     form.onchange=form.oninput;
     $("#reset").onclick=()=>showFilters(defaults);
-    form.onsubmit=e=>{e.preventDefault();filters=read();onlySaved=false;store("filters",filters);shown=6;tableLimit=4;dialog.close();render();};
+    form.onsubmit=e=>{e.preventDefault();const next=read();if(next.date!==filters.date||next.out!==filters.out||next.back!==filters.back)liveView=false;filters=next;onlySaved=false;store("filters",filters);shown=6;tableLimit=4;dialog.close();render();};
     preview();
   }
   function showWork(r=rules){
@@ -317,13 +471,24 @@
     form.onsubmit=e=>{e.preventDefault();rules=read();store("work",rules);all=cleanPrices();dialog.close();render();feedback("已按新設定重計年假");};
     preview();
   }
+  function allowance(q){
+    const describe=(value,which)=>{
+      if(!value||value==="?")return "待核實";
+      return value.split("×").join(" 件，每件 ")+" kg";
+    };
+    if(q.bagInfo)return q.bagInfo.map((pair,i)=>{
+      const [c,b]=pair.split("/");
+      return (i?"回程":"去程")+" · 登機行李 "+describe(c)+"，寄艙行李 "+describe(b);
+    }).join("<br>");
+    return "登機行李"+(q.carryOn===0?"兩程不包":"待核實")+"，寄艙行李"+(q.checkedBags==="unknown"?"待核實":"兩程均為 0 kg")+"。";
+  }
   function details(q,backToCompare=false){
     const p=q.p,[go,ret]=q.legs;
     const money=q.type==="seller"?`<h3>TeaFlight · Saver</h3>
         <div class="breakdown"><span>來回票價</span>HK$${cash(q.base)}</div>
         <div class="breakdown"><span>稅項及強制費用</span>HK$${cash(q.taxes)}</div>
         <div class="breakdown"><span>連稅總額</span>HK$${cash(q.price)}</div>
-        <div class="lines"><p>隨身小物按航司規定。登機行李${q.carryOn===0?"兩程不包":"待核實"}，寄艙行李兩程均為 0 kg。</p><p>不設退款 · ${q.op==="UO"?"機上不提供上網":"機上 Wi-Fi 收費待核實"}</p></div>`:
+        <div class="lines"><p>隨身小物按航司規定。${allowance(q)}</p><p>${q.singleSaver?"退改按售票頁條款":"不設退款"} · ${q.op==="UO"?"機上不提供上網":"機上 Wi-Fi 收費待核實"}</p></div>`:
         `<h3>${q.type==="market"?"Skyscanner 連稅參考價":"營運班表參考"}</h3><p class="note">${q.type==="market"?"比價網列出呢張來回機票嘅連稅總額，班號同當日班表吻合。未核實售票頁總額。":"去回兩程來自當日直航班表，未核實兩程可一併出票、票價或餘位。"}行李、退改條款同機上 Wi-Fi 收費待確認。</p>`;
     sheet(names(q)+" · "+p.days+" 日行程",`
       <div class="detailMain">
@@ -360,9 +525,9 @@
   const compareLeg=l=>`<b>${l.number}</b><small>${short(l.date)} (${week(l.date)})</small><span>${l.dep} – ${l.arr}${l.date!==l.arrive?'<sup>+1</sup>':""}</span>`;
   function compare(choice){
     const manual=[...selected].map(byId).filter(Boolean);
-    const eligible=all.filter(q=>matches(q,{...filters,op:"",date:"",out:"",back:""}));
+    const eligible=scoped().filter(q=>matches(q,{...filters,op:"",date:"",out:"",back:""}));
     const dates=[...new Set([...eligible,...manual].map(pair))].sort();
-    const first=manual[0]||all.filter(q=>matches(q,filters)).sort(order)[0]||eligible.sort(order)[0];
+    const first=manual[0]||scoped().filter(q=>matches(q,filters)).sort(order)[0]||eligible.sort(order)[0];
     if(!choice)choice=manual.length>1?"manual":manual.length===1?pair(manual[0]):filters.date||(filters.out||filters.back)&&first&&pair(first)||"best";
     if(!["manual","best",...dates].includes(choice))choice="best";
     lastComparison=choice;
@@ -427,6 +592,7 @@
   list.onclick=e=>{
     if(e.target.closest("#all"))return reset();
     if(e.target.closest("#more")){shown+=10;render();return;}
+    if(e.target.closest("#moreLive")){limitLive+=8;render();return;}
     if(e.target.closest("#moreTable")){tableLimit+=12;render();return;}
     const id=e.target.closest("article")?.dataset.id;
     const q=byId(id);
@@ -460,8 +626,9 @@
   $("#favorites").onclick=()=>{onlySaved=!onlySaved;render();};
   $("#share").innerHTML=icon("share")+"分享";
   $("#share").onclick=()=>share();
-  $("#refresh").innerHTML=icon("refresh",16);
-  $("#refresh").onclick=()=>location.reload();
+  $("#refresh").onclick=()=>checkNow();
+  $("#history").onclick=()=>{liveView=!liveView;onlySaved=false;selected.clear();render();};
+  $("#chooseDates").onclick=()=>showFilters();
   document.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{sort=b.dataset.sort;render();});
   render();
   if(params.has("flight")){
@@ -479,6 +646,8 @@
     }else if(dialog.open&&dialog.dataset.mode==="comparison")compare(lastComparison);
     render();
   }
+  const pending=live.restore();
+  if(pending&&!params.has("flight"))checkNow(pending);
   document.addEventListener("visibilitychange",expire);
   setInterval(expire,15000);
 })();

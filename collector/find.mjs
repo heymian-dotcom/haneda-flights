@@ -19,14 +19,14 @@ function failureCode(e){
  return code?.[1]||"unavailable"
 }
 const visible=async page=>{
- const s=compact(await page.locator('body').innerText({timeout:16000}))
+ const s=compact(await page.locator('body').innerText({timeout:24000}))
  if(blocked(s))fail("challenge")
  return s
 }
 const host=(p,h)=>{let u;try{u=new URL(p.url())}catch{return false}return u.protocol==="https:"&&(u.hostname===h||u.hostname==="www."+h)}
 async function open(p,url,h){
  for(let i=0;i<2;i++){
-  const r=await p.goto(url,{waitUntil:"domcontentloaded",timeout:36000})
+  const r=await p.goto(url,{waitUntil:"domcontentloaded",timeout:47000})
   if([401,403,429,432].includes(r?.status()))fail("challenge")
   if(!host(p,h))fail("unavailable")
   if(r?.ok())return
@@ -69,15 +69,30 @@ async function search(page,d){
 async function essentialOnly(p){
  const btn=p.getByText("Accept essential only",{exact:true}).filter({visible:true}).first()
  if(await btn.isVisible()){
-    await btn.click({timeout:6200})
+    await btn.click({timeout:11500})
     await p.waitForTimeout(650)
     return true
  }
  return false
 }
+// A consent prompt may appear after the results have settled, including
+// when scrolling the airline list. Respect it and only accept essentials.
+async function choose(p,control){
+ for(let attempt=0;attempt<5;attempt++){
+  if(!host(p,"skyscanner.com.hk"))fail("unavailable")
+  await visible(p)
+  await essentialOnly(p)
+  try{
+    await control.click({timeout:5200})
+    return
+  }catch(e){
+    if(attempt===4||e?.name!=="TimeoutError")throw e
+    await p.waitForTimeout(500)
+  }
+ }
+}
 async function providers(p,d,card,referenceOnly=false){
- await essentialOnly(p)
- await p.getByLabel("Select Flight Option "+card.index,{exact:true}).first().click({timeout:13000})
+ await choose(p,p.getByLabel("Select Flight Option "+card.index,{exact:true}).first())
  const start=Date.now()
  let seen,tea
  while(Date.now()-start<32000){
@@ -109,7 +124,7 @@ async function providers(p,d,card,referenceOnly=false){
 async function checkout(p,d){
  // The sole external navigation is a “Go to site” link. No purchase controls.
  const sel=p.locator('a[aria-label="Select TeaFlight."]').filter({visible:true})
- await sel.first().waitFor({timeout:6200})
+ await sel.first().waitFor({timeout:11500})
  if(await sel.count()!==1)fail("incomplete")
  // Skyscanner may use a noopener target. Detect the new tab on our
  // isolated, one-itinerary context. Never follow any URL from the DOM.
@@ -124,7 +139,7 @@ async function checkout(p,d){
      const dismiss=p.getByText("Continue",{exact:true}).filter({visible:true}).first()
      if(await dismiss.isVisible()){await dismiss.click({timeout:4500});await p.waitForTimeout(650)}
    }
-   try{await sel.click({timeout:4100});break}
+   try{await sel.click({timeout:7200});break}
    catch(e){
     if(ctx.pages().some(x=>!previous.has(x)))break
     if(attempt===3)throw e
@@ -183,15 +198,15 @@ export async function operating(context,d,i){
   const month=Number(date.slice(5,7))-1,year=Number(date.slice(0,4))
   const day=cal.locator('.datepicker--cell-day[data-year="'+year+'"][data-month="'+month+'"][data-date="'+Number(date.slice(-2))+'"]:not(.-other-month-):not(.-disabled-)')
   for(let j=0;!(await day.count())&&j<5;j++){
-   await cal.locator(".datepicker--nav-action").last().click({timeout:18000})
+   await cal.locator(".datepicker--nav-action").last().click({timeout:32000})
    await p.waitForTimeout(520)
   }
   if(!await day.isVisible())fail("operator")
   const title=new Date(date).toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"})
   if(compact(await cal.locator(".datepicker--nav-title").innerText())!==title)fail("operator")
-  await day.click({timeout:16000})
+  await day.click({timeout:24000})
   const panel=p.locator(".schedule-window:visible").first()
-  await panel.waitFor({timeout:6200})
+  await panel.waitFor({timeout:11500})
   await p.waitForTimeout(620)
   if(!host(p,"flightconnections.com")||!compact(await panel.innerText()).startsWith(calendarDate(date)+" "))fail("operator")
   const rows=await panel.locator(".schedule-table-body .schedule-table-row:visible").evaluateAll(es=>es.map(e=>["dep","des","airline","flightno"].map(field=>e.querySelector("."+field)?.innerText.trim())))
@@ -267,4 +282,52 @@ export async function alternative(c,d,op,calendar){
   if(legs.some((l,i)=>calendar.find(x=>x.i===i)?.rows.filter(y=>sameLeg(y,l)).length!==1))return
   return {legs,price,observedAt}
  }finally{await page.close().catch(()=>{})}
+}
+
+// The unfiltered results can be paginated or show just one operator.
+// Use the visible airline control, and still reject mixed or marketed legs.
+const labels={CX:"Cathay Pacific",UO:"HK Express",JL:"Japan Airlines",NH:"ANA (All Nippon Airways)"}
+async function selectCarrier(page,d,op,unfiltered){
+ const same=x=>x.operators.every(v=>v===op)
+ const first=unfiltered.find(same)
+ if(first)return first
+ const text=page.getByText(labels[op],{exact:true}).first()
+ const parent=text.locator("xpath=ancestor::*[.//button[normalize-space(.)='Only'] or .//a[normalize-space(.)='Only']][1]")
+ if(!await parent.count())fail("notListed")
+ const only=parent.locator("button,a").filter({hasText:/^\s*Only\s*$/}).first()
+ await choose(page,only)
+ const start=Date.now()
+ let prev=""
+ while(Date.now()-start<22000){
+  await page.waitForTimeout(900)
+  const s=await visible(page)
+  if(!host(page,"skyscanner.com.hk"))fail("unavailable")
+  const list=cards(s,d)
+  const choice=list.find(same)
+  if(!choice)continue
+  const next=JSON.stringify(choice)
+  if(next===prev)return choice
+  prev=next
+ }
+ fail("notListed")
+}
+export async function readCarrier(browser,d,op,show=()=>{}){
+ if(!isPair(d,localDay(Date.now()))||!Object.hasOwn(labels,op))return {reason:"expired"}
+ const ctx=await publicContext(browser)
+ ctx.setDefaultTimeout(18000)
+ const page=await ctx.newPage()
+ try{
+  show("search")
+  const list=await search(page,d)
+  show("airline")
+  const item=await selectCarrier(page,d,op,list)
+  show("flights")
+  const {legs}=await providers(page,d,item)
+  if(!legs.every(l=>l.op===op))fail("operator")
+  show("checkout")
+  const detail=await checkout(page,d)
+  if(!legs.every((leg,i)=>sameLeg(leg,detail.ticket[i])))fail("operator")
+  return {detail,legs}
+ }catch(e){return {reason:reason(e)==="unavailable"&&e?.name==="TimeoutError"?"timeout":reason(e)}}
+ finally{await ctx.close().catch(()=>{})}
 }
