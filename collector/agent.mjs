@@ -29,7 +29,7 @@ export async function serve({open=launch,endpoint,keyFile,record}){
  const close=()=>{done=true;runner?.close().catch(()=>{})}
  process.once("SIGTERM",close);process.once("SIGINT",close)
  async function run(job){
-  if(!validPairs(job.dates)||!/^[-a-f0-9]{36}$/.test(job.id)||Date.now()-job.started>65000)return
+  if(!validPairs(job.dates)||job.time!==undefined&&(!globalThis.hanedaTimes.valid(job.time)||job.dates.length!==1)||!/^[-a-f0-9]{36}$/.test(job.id)||Date.now()-job.started>65000)return
   let result={rows:[]},audit,busy=false,dirty=false,expired=false
   const flush=async()=>{
    if(busy||expired)return
@@ -53,10 +53,10 @@ export async function serve({open=launch,endpoint,keyFile,record}){
   try{
    runner=await open()
    archive=archive.filter(q=>Date.now()-q.observedAt<172800000).slice(0,512)
-   const outcome=await scan(runner,job.dates,structuredClone(board.calendar),report,{archive,maxScheduleAge:18*3600000})
+   const outcome=await scan(runner,job.dates,structuredClone(board.calendar),report,{archive,time:job.time,maxScheduleAge:18*3600000})
    audit=evidence(outcome,job.dates,job.started)
    combine(board,audit.calendar)
-   archive.unshift(...outcome.rows.filter(r=>r.quote).map(r=>r.quote))
+   if(!job.time)archive.unshift(...outcome.rows.filter(r=>r.quote).map(r=>r.quote))
    if(record)await record(outcome)
   }catch{for(const r of result.rows)if(active.has(r.phase))r.phase="unavailable"}
   finally{

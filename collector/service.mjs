@@ -35,10 +35,10 @@ export async function service(dates,until,options={}){
      await pause(9000)
    }
  }
- if(!identity.test(ticket?.id)||!isDeepStrictEqual(ticket.dates,dates)||!["queued","running"].includes(ticket.status))throw Error("invalid")
+ if(!identity.test(ticket?.id)||ticket.time!==undefined||!isDeepStrictEqual(ticket.dates,dates)||!["queued","running"].includes(ticket.status))throw Error("invalid")
  let poll=ticket,attempts=0,progress=-1
  for(;;){
-   if(poll?.id!==ticket.id||!isDeepStrictEqual(poll.dates,dates)||!Number.isSafeInteger(poll.updated)||
+   if(poll?.id!==ticket.id||poll.time!==undefined||!isDeepStrictEqual(poll.dates,dates)||!Number.isSafeInteger(poll.updated)||
       !Number.isSafeInteger(poll.started)||poll.started!==ticket.started)throw Error("invalid")
    if(poll.status==="done")return checkedResult(poll,dates,requested)
    if(!["queued","running"].includes(poll.status)||Date.now()-poll.updated>80000||Date.now()-poll.started>800000)throw Error("offline")

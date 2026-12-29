@@ -1,5 +1,6 @@
 // Only interact with public flight results and the displayed price summary.
 // An ephemeral browser context is closed after the batch. No passenger or payment step.
+import "../times.js"
 import {existsSync} from "node:fs"
 import {cards,blocked,calendarDate,compact,itinerary,isPair,makeLeg,sellerData,sellerRow,skyURL,tables,saleQuote} from "./browser.ts"
 import {code} from "./operator.ts"
@@ -349,8 +350,8 @@ const labels={CX:"Cathay Pacific",UO:"HK Express",JL:"Japan Airlines",NH:"ANA (A
 // Use the day’s actual services to decide which result to open first.
 // A matching time by itself is never proof of the operator. The expanded
 // itinerary, the supplier ticket and both flight numbers still have to agree.
-export function carrierOptions(list,d,op,calendar=[],now=Date.now()){
- const same=list.filter(x=>x.operators.length===2&&x.operators.every(v=>v===op))
+export function carrierOptions(list,d,op,calendar=[],now=Date.now(),time){
+ const same=list.filter(x=>x.operators.length===2&&x.operators.every(v=>v===op)&&globalThis.hanedaTimes.fits(x.times,time))
  const days=[d.depart,d.back].map((date,i)=>calendar.find(day=>day.i===i&&day.date===date&&
    day.checked<=now&&now-day.checked<86400000)?.rows.filter(leg=>leg.op===op))
  if(!days.every(rows=>rows?.length))return same
@@ -359,8 +360,8 @@ export function carrierOptions(list,d,op,calendar=[],now=Date.now()){
  // the airline-only list before rejecting the operator for these dates.
  return scheduled
 }
-async function selectCarrier(page,d,op,unfiltered,calendar){
- const first=carrierOptions(unfiltered,d,op,calendar)[0]
+async function selectCarrier(page,d,op,unfiltered,calendar,time){
+ const first=carrierOptions(unfiltered,d,op,calendar,Date.now(),time)[0]
  if(first)return first
  const text=page.getByText(labels[op],{exact:true}).filter({visible:true}).first()
  const control=page.locator('button[aria-label="'+labels[op]+' only"]').first()
@@ -372,14 +373,23 @@ async function selectCarrier(page,d,op,unfiltered,calendar){
    await choose(page,parent.getByText("Only",{exact:true}).first(),parent)
  }
  const start=Date.now()
- let prev=""
+ let prev="",listedAt=0
  while(Date.now()-start<22000){
   await page.waitForTimeout(450)
   const s=await visible(page)
   if(!host(page,"skyscanner.com.hk"))fail("unavailable")
   const list=cards(s,d)
-  const choice=carrierOptions(list,d,op,calendar)[0]
-  if(!choice)continue
+  const choice=carrierOptions(list,d,op,calendar,Date.now(),time)[0]
+  if(!choice){
+   // Wait for an actual airline-only result. Missing cards do not
+   // constitute evidence about which departure times can be booked.
+   const restricted=list.length&&list.every(c=>c.operators.every(x=>x===op))
+   if(time&&restricted){
+    if(!listedAt)listedAt=Date.now()
+    if(Date.now()-listedAt>3200)fail("time")
+   }else listedAt=0
+   continue
+  }
   const next=JSON.stringify(choice)
   if(next===prev)return choice
   prev=next
@@ -399,7 +409,7 @@ export async function makeReader(browser){
   page=null
   previous=""
  }
- const read=async (d,op,show=()=>{},calendar=[])=>{
+ const read=async (d,op,show=()=>{},calendar=[],time)=>{
   if(!isPair(d,localDay(Date.now()))||!Object.hasOwn(labels,op))return {reason:"expired"}
   const dates=d.depart+"/"+d.back
   try{
@@ -418,10 +428,11 @@ export async function makeReader(browser){
     list=await search(page,d)
    }
    show("airline")
-   const item=await selectCarrier(page,d,op,list,calendar)
+   const item=await selectCarrier(page,d,op,list,calendar,time)
    show("flights")
    const {legs}=await providers(page,d,item)
    if(!legs.every(l=>l.op===op))fail("operator")
+   if(!globalThis.hanedaTimes.matches(legs,time))fail("time")
    show("checkout")
    const detail=await checkout(page,d)
    if(!legs.every((leg,i)=>sameLeg(leg,detail.ticket[i])))fail("operator")
@@ -435,8 +446,8 @@ export async function makeReader(browser){
  }
  return {read,close:()=>ctx.close().catch(()=>{})}
 }
-export async function readCarrier(browser,d,op,show=()=>{},calendar=[]){
+export async function readCarrier(browser,d,op,show=()=>{},calendar=[],time){
  const reader=await makeReader(browser)
- try{return await reader.read(d,op,show,calendar)}
+ try{return await reader.read(d,op,show,calendar,time)}
  finally{await reader.close()}
 }

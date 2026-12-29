@@ -141,6 +141,7 @@ export function saleQuote(value:unknown,now:number,archive=false){
  }
 
  const [a,b]=x.ticket
+ if(b.date<a.arrive||b.date===a.arrive&&b.dep<=a.arr)return
  const days=(Date.parse(b.arrive)-Date.parse(a.date))/86400000+1
  if(days<3||b.arrive>coveredThrough)return
  let weekdays=0

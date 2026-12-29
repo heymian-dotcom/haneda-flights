@@ -684,3 +684,89 @@ main.wide{padding-top:1.1rem}
  #airlines button{font-size:.83rem}
 }
 @media(prefers-reduced-motion:reduce){.loader,#refresh .loader{animation:none}#barFill{transition:none}}
+/* Choose a trip without losing the automatic recommendations. */
+.pitchActions,.tripActions,.timePresets,#tripSelection{display:flex;align-items:center;gap:.65rem}
+.pitchActions button,.tripActions button{min-height:44px}
+.pitchActions .secondary{white-space:nowrap;padding:.55rem 1rem;background:#fff}
+#openTrip[aria-expanded=true]{border-color:#82aaa2;background:#f0f8f5}
+#tripForm{background:#fff;border:1px solid var(--rule);border-radius:18px;padding:1.15rem 1.28rem 1rem;margin:0 0 1rem;box-shadow:0 3px 12px #162e4505}
+#tripForm p{font-size:.9rem;line-height:1.58;color:var(--soft);margin:.6rem 0 0}
+.tripDates,.timeSets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6rem}
+.tripDates label{min-width:0;display:block;color:var(--soft);font-size:.89rem;line-height:1.65}
+.tripDates label b{font-size:1rem;color:var(--ink);font-weight:680;margin-right:.26rem}
+#tripForm input{display:block;width:100%;min-width:0;max-width:100%;font-family:inherit;box-sizing:border-box;background-color:#fafcfc;border:1px solid #c4d2d9;border-radius:9px;font-size:1rem;font-variant-numeric:tabular-nums;font-weight:580;line-height:1.4;min-height:46px;color:var(--ink);padding:.42rem .72rem;margin-top:.25rem;cursor:pointer}
+#tripForm input::-webkit-date-and-time-value{text-align:left}
+#tripForm input:focus{background:#fff;border-color:#216f64}
+#tripForm .notice{color:#a53330}
+#clockControl{margin-top:.85rem;border-bottom:1px solid var(--rule)}
+#clockControl summary{padding:.6rem 0;min-height:46px}
+#clockHint{white-space:normal;line-height:1.55}
+.timePresets{flex-wrap:wrap;gap:.48rem;margin:.14rem 0 .95rem}
+.timePresets button{font-size:.88rem;padding:.35rem .76rem;min-height:38px;border-radius:9px}
+.timePresets button[aria-pressed=true]{color:#125948;background:#e3f4ed;border-color:#9ec5b6}
+.timeSets fieldset{min-width:0;margin:0;padding:0;border:0}
+.timeSets legend{font-size:.98rem;margin-bottom:.2rem;font-weight:690}
+.clockRow{display:grid;grid-template-columns:2.2em minmax(0,1fr) 1em minmax(0,1fr);align-items:center;gap:.58rem;font-size:.93rem;color:#425b6a;margin-top:.27rem}
+#tripForm .clockRow input{min-height:42px}
+.tripActions{justify-content:space-between;margin-top:.78rem}
+#tripGo{min-width:142px}
+#tripSelection{justify-content:space-between;gap:1rem;margin:.14rem 0 .7rem;color:var(--soft);font-size:.9rem;line-height:1.5}
+#tripSelection button{white-space:nowrap;font-size:.91rem}
+#daily{border:0;margin:.3rem 0 0;padding:0}
+#daily summary{min-height:40px;padding:.38rem 0;justify-content:flex-start;gap:.45rem;line-height:1.4;color:#486458;font-size:.88rem;font-weight:565}
+#daily summary:before{content:"";width:7px;height:7px;background:#26926d;border-radius:50%;flex:none}
+#daily.late summary:before{background:#b0762b}
+#daily summary:after{margin-left:.16rem}
+#dailyBody,#services{padding:.22rem 0 1rem}
+#dailyBody p,#services p{margin:.5rem 0;font-size:.9rem}
+#dailyBody a{color:#215b65}
+.dailyGrid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.dailyDay{background:#fff;border:1px solid var(--rule);border-radius:13px;padding:.84rem .9rem}
+.dailyDay h3,#services h3{font-size:1rem;margin:0 0 .42rem}
+.dailyDay ul{list-style:none;padding:0;margin:0}
+.dailyDay li,.flightRow{display:flex;align-items:center;justify-content:space-between;gap:.44rem;font-size:.9rem;padding:.45rem 0;font-variant-numeric:tabular-nums;border-top:1px solid var(--rule)}
+.dailyDay li span{color:var(--soft);text-align:right}
+.dailyDay li b{font-weight:590}
+.serviceCols{display:grid;grid-template-columns:1fr 1fr;gap:1.6rem;margin-top:1rem}
+.flightRow{display:grid;grid-template-columns:1.5fr .7fr 1.42fr;margin:0}
+.flightRow span{text-align:right}
+.flightRow small{display:block;font-size:.8rem;color:var(--soft)}
+.flightRow em{font-style:normal;font-size:.78rem;background:#e1f2ea;color:#176346;border-radius:.36rem;padding:.11rem .28rem;margin-left:.32rem}
+@media(max-width:760px){
+ .pitch{flex-wrap:wrap;row-gap:.55rem}
+ .pitchActions,.pitchActions:has(#refresh[hidden]){width:100%;gap:.58rem}
+ .pitchActions .secondary,.pitchActions #refresh{min-width:0;flex:1;white-space:nowrap;padding:.42rem .4rem;font-size:.92rem}
+ #tripForm{padding:.88rem .9rem .82rem;border-radius:14px}
+ .tripDates{gap:.66rem}
+ .tripDates label{font-size:.82rem}
+ .tripDates label b{display:block;font-size:.96rem;line-height:1.38}
+ #tripForm input{padding:.4rem .5rem}
+ #tripForm p{font-size:.875rem}
+ .tripActions button{font-size:.92rem;padding:.4rem .45rem}
+ .timeSets,.serviceCols,.dailyGrid{grid-template-columns:minmax(0,1fr);gap:1rem}
+ .timePresets button{font-size:.82rem;padding:.28rem .5rem}
+ .timePresets{gap:.4rem}
+ .clockRow{gap:.38rem}
+ #clockControl summary{align-items:flex-start;flex-flow:column;position:relative;gap:.22rem;padding-right:22px}
+ #clockControl summary:after{position:absolute;right:3px;top:45%}
+ #daily summary{font-size:.85rem}
+ #tripSelection{gap:.5rem}
+}
+@media(max-width:385px){
+ .pitchActions .secondary,.pitchActions #refresh{font-size:.875rem;padding:.4rem .2rem;gap:.3rem}
+ .pitchActions svg{width:16px}
+ #tripForm{padding:.78rem .68rem .66rem}
+ .tripDates{gap:.54rem}
+ #tripForm input{padding:.36rem .25rem}
+ #tripGo{min-width:112px;padding:.4rem .6rem}
+ .timePresets #resetTimes{padding-left:0}
+ .flightRow{font-size:.82rem}
+}
+@media(max-width:380px){
+ .tripDates{grid-template-columns:minmax(0,1fr);gap:.5rem}
+ .tripDates label{display:grid;align-items:center;grid-template-columns:minmax(72px,.82fr) minmax(148px,1.6fr);gap:.45rem}
+ #tripForm input[type=date]{padding-left:.52rem}
+ .clockRow{grid-template-columns:minmax(0,1fr) 1.2rem minmax(0,1fr);gap:.12rem .27rem}
+ .clockRow>span:first-child{grid-column:1/-1;font-size:.86rem;line-height:1.45}
+ .clockRow>span:nth-child(3){text-align:center}
+}

@@ -5,7 +5,7 @@ window.liveFares=(()=>{
   const phases={
     waiting:"等候查價",retry:"稍後重試",search:"搜尋直航",airline:"篩選班次",flights:"核對班號",checkout:"核實連稅價",schedule:"對照班表",
     unavailable:"來源未連上",timeout:"查價逾時",incomplete:"資料未齊",operator:"班號未吻合",unmatched:"班表未吻合",
-    notListed:"未見直航報價",tax:"稅費未確認",expired:"票價已變",challenge:"網站要求驗證",paused:"暫停查價",verified:"已核價"
+    time:"未見符合時段嘅航班",notListed:"未見直航報價",tax:"稅費未確認",expired:"票價已變",challenge:"網站要求驗證",paused:"暫停查價",verified:"已核價"
   };
   const ongoing=["waiting","retry","search","airline","flights","checkout","schedule"];
   const dateOK=d=>typeof d==="string"&&/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
@@ -29,23 +29,30 @@ window.liveFares=(()=>{
       if(minutes<150||minutes>410||Date.parse(l.arrive)-Date.parse(l.date)!==extra*86400000)return;
       legs.push({op,number:l.number,date:l.date,arrive:l.arrive,dep:l.dep,arr:l.arr});
     }
+    if(legs[1].date<legs[0].arrive||legs[1].date===legs[0].arrive&&legs[1].dep<=legs[0].arr)return;
     return {legs,price:q.price,base:q.base,taxes:q.taxes,carryOn:q.carryOn,observedAt:q.observedAt,
       singleSaver:q.singleSaver===true,checkedBags:q.checkedBags,bagInfo:q.bagInfo};
   }
-  function parse(res,expected){
+  const requestBody=(dates,time)=>{
+    if(time===undefined)return {dates};
+    if(!globalThis.hanedaTimes.valid(time)||dates.length!==1)throw Error("time");
+    return {dates,time};
+  };
+  function parse(res,expected,time){
     if(!idOK(res?.id)||!Number.isSafeInteger(res.started)||!Number.isSafeInteger(res.updated)||
       !["queued","running","done"].includes(res.status)||!Array.isArray(res.dates)||
       res.dates.length<1||res.dates.length>2||!res.dates.every(pairOK)||
-      JSON.stringify(expected)!==JSON.stringify(res.dates))throw Error("invalid");
+      JSON.stringify(expected)!==JSON.stringify(res.dates)||JSON.stringify(time)!==JSON.stringify(res.time))throw Error("invalid");
     const rows=res.dates.flatMap(date=>operators.map(op=>{
       const row=res.rows?.find(v=>v.op===op&&v.date===date);
       const phase=row&&Object.hasOwn(phases,row.phase)?row.phase:"waiting";
       const quote=phase==="verified"?validate(row.quote,op,date,res.started):null;
       if(quote&&(!Number.isSafeInteger(row.scheduleAt)||row.scheduleAt<res.started-86400000||row.scheduleAt>res.updated+10000))return {date,op,phase:"unmatched"};
+      if(quote&&time&&!globalThis.hanedaTimes.matches(quote.legs,time))return {date,op,phase:"time"};
       if(quote)quote.scheduleAt=row.scheduleAt;
       return {date,op,phase:(phase==="verified"&&!quote)||(ongoing.includes(phase)&&res.status==="done")?"incomplete":phase,quote};
     }));
-    return {id:res.id,started:res.started,updated:res.updated,status:res.status,dates:res.dates,rows};
+    return {id:res.id,started:res.started,updated:res.updated,status:res.status,dates:res.dates,...time?{time}:{},rows};
   }
   async function request(path,method="GET",body){
     const ctrl=new AbortController(),stop=setTimeout(()=>ctrl.abort(),path==="/recent"?3800:15000);
@@ -63,7 +70,8 @@ window.liveFares=(()=>{
   function restore(){
     try{
       const data=JSON.parse(sessionStorage.getItem(memory));
-      if(idOK(data.id)&&data.dates.every(pairOK)&&data.at>Date.now()-840000)return data;
+      if(idOK(data.id)&&Array.isArray(data.dates)&&data.dates.length>=1&&data.dates.length<=2&&
+        (data.time===undefined||data.dates.length===1&&globalThis.hanedaTimes.valid(data.time))&&data.dates.every(pairOK)&&data.at>Date.now()-840000)return data;
     }catch{}
   }
   // A second visitor can arrive while the single browser is serving
@@ -79,11 +87,12 @@ window.liveFares=(()=>{
         await pause(9000);
         if(Date.now()>=until)throw Error("busy");
         if(options.cancel?.())throw Error("cancelled");
-        const state=await recent(dates);
+        const state=await recent(dates,options.time);
         if(state.busy)continue;
         if(!state.online&&!state.active)throw Error("offline");
       }
-      try{return await request("/search","POST",JSON.stringify({dates}));}
+      if(options.obsolete?.())throw Error("cancelled");
+      try{return await request("/search","POST",JSON.stringify(requestBody(dates,options.time)));}
       catch(err){
         if(!options.waiting||!["busy","cooldown"].includes(err.message))throw err;
         waiting=true;
@@ -92,14 +101,18 @@ window.liveFares=(()=>{
   }
   async function run(dates,update,resume=null,options={}){
     if(!dates.length||!dates.every(pairOK))throw Error("dates");
+    const time=resume?.time||options.time;
+    requestBody(dates,time);
     if(!resume)remember(null);
     const start=resume||await openSearch(dates,options);
+    if(options.obsolete?.())throw Error("cancelled");
     if(!idOK(start.id))throw Error("invalid");
-    const bookmark={id:start.id,dates,at:resume?.at||Date.now()};
+    const bookmark={id:start.id,dates,...time?{time}:{},at:resume?.at||Date.now()};
     remember(bookmark);
-    let result=resume?null:parse(start,dates),failures=0;
+    let result=resume?null:parse(start,dates,time),failures=0;
     let lastChange="";
     for(;;){
+      if(options.obsolete?.())throw Error("cancelled");
       if(result){
         if(result.id!==bookmark.id)throw Error("invalid");
         const fingerprint=JSON.stringify([result.status,result.rows]);
@@ -109,9 +122,10 @@ window.liveFares=(()=>{
         if(Date.now()-result.updated>80000)throw Error("offline");
         await new Promise(resolve=>setTimeout(resolve,result.rows.some(r=>r.quote)?3200:1800));
       }
+      if(options.obsolete?.())throw Error("cancelled");
       if(Date.now()-bookmark.at>=840000)throw Error("expired");
       try{
-        result=parse(await request("/result?id="+bookmark.id),dates);
+        result=parse(await request("/result?id="+bookmark.id),dates,time);
         failures=0;
       }catch(e){
         if(e.message==="expired"||e.message==="invalid"||++failures>=3)throw e;
@@ -146,10 +160,14 @@ window.liveFares=(()=>{
     try{localStorage.setItem(key,JSON.stringify(receipts));}catch{}
     return receipts;
   }
-  async function recent(dates){
-    const x=await request("/recent","POST",JSON.stringify({dates}));
-    if(!x||JSON.stringify(x.dates)!==JSON.stringify(dates)||!Array.isArray(x.rows))throw Error("invalid");
-    return {rows:history(x.rows,dates),online:x.online,busy:x.busy,active:x.active?parse(x.active,dates):null};
+  async function recent(dates,time,exact){
+    const body=requestBody(dates,time);
+    if(exact)body.exact=exact;
+    const x=await request("/recent","POST",JSON.stringify(body));
+    if(!x||JSON.stringify(x.dates)!==JSON.stringify(dates)||JSON.stringify(time)!==JSON.stringify(x.time)||!Array.isArray(x.rows))throw Error("invalid");
+    const rows=history(x.rows,dates).filter(r=>(!time||globalThis.hanedaTimes.matches(r.quote.legs,time))&&
+      (!exact||r.quote.legs.map(l=>l.date+"-"+l.number).join("_")===exact));
+    return {rows,online:x.online,busy:x.busy,active:x.active?parse(x.active,dates,time):null};
   }
   function recentlyChecked(rows,dates,now=Date.now()){
     // Most recent full scan only. A missing carrier still gets a new try.
@@ -163,6 +181,33 @@ window.liveFares=(()=>{
     const times=new Map(),group=q=>q.legs[0].op+"/"+q.legs[0].date+"/"+q.legs[1].date;
     for(const q of offers)times.set(group(q),Math.max(q.observedAt,times.get(group(q))||0));
     return offers.filter(q=>q.observedAt===times.get(group(q)));
+  }
+  // A completed background run and subsequent user checks are comparable.
+  // A failed or much older run cannot make an earlier receipt look current.
+  function onBoard(q,log,now=Date.now()){
+    if(!q||q.previousFlight||!Number.isSafeInteger(q.observedAt)||q.observedAt>now)return false;
+    if(now-q.observedAt<900000)return true;
+    if(!log||log.finished>now+30000||now-log.finished>18*3600000)return false;
+    if(q.observedAt>log.finished)return true;
+    const date=q.legs.map(l=>l.date).join("/");
+    return q.observedAt>=log.began-720000&&log.results.some(r=>r.date===date&&r.status[q.legs[0].op]==="verified");
+  }
+  function serviceMap(board,now=Date.now()){
+    const today=new Date(now+28800000).toISOString().slice(0,10);
+    const route=new Map();
+    const seen=new Map((board.log?.routes||[]).map(r=>[r.i+r.number,r.first]));
+    for(const d of board.calendar){
+      if(d.date<=today||d.checked>now||now-d.checked>=14*86400000)continue;
+      for(const l of d.rows){
+        const key=d.i+l.number,first=seen.get(key);
+        const prev=route.get(key);
+        // Display an actual dated departure, never a synthesized daily
+        // frequency or an inferred return for a one-way route listing.
+        if(prev&&(prev.checked>d.checked||prev.checked===d.checked&&prev.date<=d.date))continue;
+        route.set(key,{...l,i:d.i,checked:d.checked,added:!!first&&first<=now&&now-first<14*86400000});
+      }
+    }
+    return [...route.values()].sort((a,b)=>a.i-b.i||Number(b.added)-Number(a.added)||a.dep.localeCompare(b.dep));
   }
   function pick(choices){
     const price=[...choices].sort((a,b)=>a.price-b.price||a.p.leave-b.p.leave||b.days-a.days);
@@ -203,5 +248,5 @@ window.liveFares=(()=>{
     for(const q of price)if(!result.some(x=>x.q.days===q.days))push(q,"另一行程");
     return result;
   }
-  return {run,restore,remember,operators,ongoing,phases,latest,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked};
+  return {run,restore,remember,operators,ongoing,phases,latest,onBoard,serviceMap,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked};
 })();

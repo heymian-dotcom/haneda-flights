@@ -11,12 +11,14 @@
 <meta property="og:description" content="兩程直航、排除聯營。一眼比較連稅來回價、起降時間同班號。">
 <meta property="og:image" content="https://heymian-dotcom.github.io/haneda-flights/fuji.webp">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-<link rel="stylesheet" href="./style.css?v=13">
-<script defer src="./fares.js?v=13"></script>
-<script defer src="./schedule.js?v=13"></script>
-<script defer src="./planner.js?v=13"></script>
-<script defer src="./live.js?v=13"></script>
-<script defer src="./app.js?v=13"></script>
+<link rel="preconnect" href="https://haneda-live-fares.naoiyuki.chatgpt.site" crossorigin>
+<link rel="stylesheet" href="./style.css?v=14">
+<script defer src="./fares.js?v=14"></script>
+<script defer src="./schedule.js?v=14"></script>
+<script defer src="./planner.js?v=14"></script>
+<script defer src="./times.js?v=14"></script>
+<script defer src="./live.js?v=14"></script>
+<script defer src="./app.js?v=14"></script>
 </head>
 <body>
 <header><div class="wide nav">
@@ -39,13 +41,48 @@
  <section aria-labelledby="pickTitle" id="spotlight">
   <div class="pitch">
     <div><h2 id="pickTitle">精選來回</h2><p id="pickIntro">已計稅費同年假</p></div>
-    <button class="primary" id="refresh">即時查四間</button>
+    <div class="pitchActions">
+     <button class="secondary" id="openTrip" aria-controls="tripForm" aria-expanded="false">
+      <svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
+      <span>自訂日期同時間</span>
+     </button>
+     <button class="primary" id="refresh">即時查四間</button>
+    </div>
   </div>
+  <form id="tripForm" hidden>
+    <div class="tripDates">
+      <label for="departDay"><span><b>去程日期</b> 香港出發</span>
+       <input type="date" id="departDay" name="depart" required></label>
+      <label for="returnDay"><span><b>回程日期</b> 羽田出發</span>
+       <input type="date" id="returnDay" name="back" required></label>
+    </div>
+    <p id="tripHint"></p>
+    <details id="clockControl">
+     <summary>去回程時間 <small id="clockHint">全日</small></summary>
+     <div class="timePresets">
+      <button type="button" class="secondary" id="afterWork">18:00 後出發</button>
+      <button type="button" class="secondary" id="beforeWork">07:30 前抵港</button>
+      <button type="button" class="plain" id="resetTimes">清除時段</button>
+     </div>
+     <div class="timeSets" id="timeSets"></div>
+     <p>按機場當地時間，留空即不限。時段包括頭尾兩個時間。揀 22:00 至 06:00 可睇深夜同清晨機。</p>
+    </details>
+    <p class="notice" id="tripError" role="alert" hidden></p>
+    <div class="tripActions">
+     <button type="button" class="plain" id="autoDates">返回自動推介</button>
+     <button type="submit" class="primary" id="tripGo">即時查四間</button>
+    </div>
+  </form>
+  <div id="tripSelection" hidden></div>
   <div id="runStatus" hidden>
     <div class="runLine"><p id="runText" role="status" aria-live="polite"></p><span id="elapsed"></span></div>
     <div id="meter"><i id="barFill"></i></div>
   </div>
   <div id="proposals"></div>
+  <details id="daily" hidden>
+   <summary><span id="dailyLabel"></span></summary>
+   <div id="dailyBody"></div>
+  </details>
   <div id="runMore" hidden>
     <details id="runTable" hidden></details>
     <button class="textBtn" id="history" hidden>睇過往報價</button>
@@ -78,11 +115,15 @@
   <div id="tray" hidden><span id="selection"></span><button id="drop" class="plain">清除</button><button id="openCompare" class="primary">比較航班</button></div>
   <noscript>請開啟 JavaScript 查看航班及票價。</noscript>
  </section>
+ <details id="routeLog" class="scope" hidden>
+  <summary id="routeStatus">羽田直航班表</summary>
+  <div id="services"></div>
+ </details>
  <details class="scope">
   <summary>票價、班號同工作日點計？</summary>
   <p>「售票頁」代表 Skyscanner 直航結果同 TeaFlight Saver 售票頁相符嘅來回票。每次按最低價排序，核對票價及稅費，並用 FlightConnections 當日嘅<a href="https://www.flightconnections.com/flights-from-hkg-to-hnd" target="_blank" rel="noopener noreferrer">去程</a>及<a href="https://www.flightconnections.com/flights-from-hnd-to-hkg" target="_blank" rel="noopener noreferrer">回程班表</a>對照營運航司、班號同時間。排除聯營、分開出票及轉機。</p><p>「比價網」指 Skyscanner 顯示嘅來回連稅參考價，未經售票頁覆核。「班表」只供比較已查日子嘅營運班次，未確認可合併出票、售價或餘位。</p>
-  <p>查價時間以香港時間計。15 分鐘後標為上次報價，48 小時後退出推薦。每日約 08:17、14:17 同 20:17 嘗試更新，實際以每張票嘅查價時間為準。開啟首頁會先顯示最近核過嘅連稅價，再自動查快運、國泰、日航同 ANA。五分鐘內已查齊就直接顯示，每組都保留核價時間。撳「即時查四間」會另查一輪，同組查詢進行中就會共用進度。冇指定日期時，按目前行程揀最多兩組日子，各查每間航司按價排序嘅第一個合資格選項。只推薦對到售票頁、稅費同兩程班表嘅選擇。更新期間，上次報價同新報價會分開標示。查價需要幾分鐘，瀏覽器服務休眠或遇到驗證時可能無法完成。未覆蓋所有日期或航空公司官網，實際售價及餘位以訂票前確認為準。</p>
-  <p>起降時間均為當地時間，+1 即翌日。行程由出發計至實際抵港日，首尾都計。工作日按香港星期一至五扣除<a href="https://www.gov.hk/tc/about/abouthk/holiday/" target="_blank" rel="noopener noreferrer">公眾假期</a>，實際請假日數按你嘅返工同 WFH 設定計算。紅眼指跨午夜抵達，或當地 06:00 前起飛。收藏、比較清單同返工設定只留喺呢部裝置。查價只提交來回日期。呢部機同伺服器會保留同日航班嘅最近報價，最多 48 小時。</p>
+  <p>查價時間以香港時間計。15 分鐘後標為上次報價，48 小時後退出推薦。每日約 08:17、14:17 同 20:17 喺後台查快運、國泰、日航同 ANA，GitHub 排隊有機會延遲。唔使開住網頁。首頁按最近一輪核到嘅價同之後嘅新報價做推薦，保留每張票原本嘅查價時間。如果某輪核唔到價，會列明原因，之前核實嘅價會標為上次報價。撳「即時查四間」會另查一輪，同組查詢進行中就會共用進度。冇指定日期時，按目前行程揀最多兩組日子，各查每間航司按價排序嘅第一個合資格選項。只推薦對到售票頁、稅費同兩程班表嘅選擇。更新期間，上次報價同新報價會分開標示。查價需要幾分鐘，瀏覽器服務休眠或遇到驗證時可能無法完成。未覆蓋所有日期或航空公司官網，實際售價及餘位以訂票前確認為準。</p>
+  <p>起降時間均為當地時間，+1 即翌日。行程由出發計至實際抵港日，首尾都計。工作日按香港星期一至五扣除<a href="https://www.gov.hk/tc/about/abouthk/holiday/" target="_blank" rel="noopener noreferrer">公眾假期</a>，實際請假日數按你嘅返工同 WFH 設定計算。紅眼指跨午夜抵達，或當地 06:00 前起飛。收藏、比較清單同返工設定只留喺呢部裝置。查價只提交來回日期同你指定嘅機場時段。呢部機同伺服器會保留同日航班嘅最近報價，最多 48 小時。</p>
  </details>
 </main>
 <dialog class="sheet" id="dialog" aria-labelledby="dialogTitle"></dialog>

@@ -40,6 +40,8 @@ export function priorities(dates,archive){
 }
 export async function scan(browser,dates,existing,report=()=>{},options={}){
  if(!validPairs(dates))throw Error("Invalid date set")
+ const {time}=options
+ if(time!==undefined&&(!globalThis.hanedaTimes.valid(time)||dates.length!==1))throw Error("Invalid clock ranges")
  const calendar=[...existing],sales=[]
  const opened=Date.now(),retried=new Set()
  const groups=priorities(dates,options.archive??previous()),rows=groups.flat()
@@ -72,8 +74,11 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
  }
  const schedules=dates.map(async date=>{
    const [depart,back]=date.split("/"),d={depart,back}
-   await day(d,0)
-   if(!halt)await day(d,1)
+   if(dates.length===1)await Promise.all([day(d,0),day(d,1)])
+   else{
+    await day(d,0)
+    if(!halt)await day(d,1)
+   }
  })
  const pauseFor=options.pauseFor??pause
  const line=async index=>{
@@ -86,7 +91,7 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
      const [depart,back]=row.date.split("/")
      change(row,"search")
      let result
-     try{result=await reader.read({depart,back},row.op,phase=>change(row,phase),calendar)}
+     try{result=await reader.read({depart,back},row.op,phase=>change(row,phase),calendar,time)}
      catch{result={reason:"unavailable"}}
      if(result.reason){
        if(result.reason==="challenge")halt=true
@@ -97,7 +102,9 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
        change(row,"schedule")
        await schedules[index]
        const verified=confirm(result,calendar,row.op)
-       if(verified){
+       if(verified&&!globalThis.hanedaTimes.matches(verified.quote.legs,time)){
+        change(row,"time")
+       }else if(verified){
         sales.push(verified.sale)
         row.quote=verified.quote
         row.scheduleAt=Math.min(...result.legs.map((l,i)=>calendar.find(r=>r.i===i&&r.date===l.date).checked))

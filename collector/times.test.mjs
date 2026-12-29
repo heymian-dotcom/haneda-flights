@@ -1,0 +1,112 @@
+import {test} from "node:test"
+import assert from "node:assert/strict"
+import {carrierOptions} from "./find.mjs"
+import {localDay,plus} from "./segments.ts"
+import {scan} from "./scan.mjs"
+import "../times.js"
+globalThis.window={}
+await import("../live.js")
+const times=globalThis.hanedaTimes,live=window.liveFares
+const now=Date.now(),today=localDay(now)
+const dates=[plus(today,30)+"/"+plus(today,34)]
+const [depart,back]=dates[0].split("/")
+const time=["18:00-23:59","22:00-06:00","","00:00-07:30"]
+const early={operators:["UO","UO"],price:1800,times:["17:55","22:45","01:55","06:10"]}
+const late={operators:["UO","UO"],price:1850,times:["19:55","00:45","01:55","06:10"]}
+const landLater={operators:["UO","UO"],price:1900,times:["19:55","00:45","06:35","10:50"]}
+function record(){
+ const legs=[
+   {op:"UO",number:"UO628",date:depart,arrive:plus(depart,1),dep:"19:55",arr:"00:45"},
+   {op:"UO",number:"UO629",date:back,arrive:back,dep:"01:55",arr:"06:10"}
+ ]
+ const quote={legs,base:950,taxes:900,price:1850,carryOn:0,observedAt:now-9000}
+ return {dates,time,started:now-100000,updated:now-1000,status:"done",id:"12345678-1234-1234-1234-123456789abc",
+    rows:[{date:dates[0],op:"UO",phase:"verified",quote,scheduleAt:now-20000}]}
+}
+test("Free choice of future departures with HK dates and the same limits as the server",()=>{
+ const origin="2026-12-30"
+ assert.ok(times.eligible("2026-12-31/2027-01-03",origin))
+ assert.ok(times.eligible(plus(origin,90)+"/"+plus(origin,124),origin))
+ for(const bad of ["2026-12-30/2027-01-01","2027-02-30/2027-03-04","2027-01-04/2027-01-04",
+    "2027-01-05/2027-01-03","2027-01-01/2027-02-05",plus(origin,91)+"/"+plus(origin,95)])assert.equal(times.eligible(bad,origin),false)
+})
+test("A local airport range is inclusive, can wrap midnight and supports blank endpoints",()=>{
+ assert.deepEqual(times.pack(["18:00","","22:00","06:00","","","","07:30"]),time)
+ assert.equal(times.pack(Array(8).fill("")),undefined)
+ assert.ok(times.fits(["18:00","22:00","00:01","07:30"],time))
+ assert.ok(times.fits(["23:59","06:00","00:01","00:00"],time))
+ assert.ok(times.within("00:00","00:00-00:00"))
+ assert.ok(!times.within("00:01","00:00-00:00"))
+ assert.ok(!times.fits(["18:00","06:01","00:01","07:30"],time))
+ assert.ok(!times.valid(["09:60-20:00","","",""]))
+ assert.throws(()=>times.pack(["24:00","","","","","","",""]))
+})
+test("The browser chooses the least expensive eligible card, before reading the seller",()=>{
+ const options=[early,late,landLater],pair={depart,back}
+ assert.deepEqual(carrierOptions(options,pair,"UO",[],now,time),[late])
+ assert.deepEqual(carrierOptions(options,pair,"UO",[],now),options)
+ assert.deepEqual(carrierOptions(options,pair,"UO",[],now,["","","06:15-07:00",""]),[landLater])
+})
+test("Custom searches reach every airline. Invalid windows stop before opening the browser",async()=>{
+ const browser={newContext:async()=>({close:async()=>{}})}
+ const calendar=record().rows[0].quote.legs.map((l,i)=>({i,date:l.date,checked:now-5000,rows:[l]}))
+ const calls=[]
+ const options={time,pauseFor:async()=>{},archive:[],reader:async()=>({
+   read:async(d,op,progress,c,ranges)=>{calls.push({d,op,ranges});return {reason:"time"}},
+   close:async()=>{}
+ })}
+ const outcome=await scan(browser,dates,calendar,()=>{},options)
+ assert.equal(calls.length,4)
+ assert.deepEqual(calls.map(x=>x.op).sort(),["CX","JL","NH","UO"])
+ assert.ok(calls.every(x=>x.ranges===time&&x.d.depart===depart&&x.d.back===back))
+ assert.ok(outcome.rows.every(r=>r.phase==="time"&&!r.quote))
+ await assert.rejects(scan(browser,dates,calendar,()=>{},{...options,time:["","wrong"]}),/Invalid clock/)
+})
+test("The live result must echo all four ranges and both flights must satisfy them",()=>{
+ const item=record()
+ assert.equal(live.parse(item,dates,time).rows[0].quote.price,1850)
+ assert.throws(()=>live.parse(item,dates),/invalid/)
+ assert.throws(()=>live.parse({...item,time:undefined},dates,time),/invalid/)
+ item.rows[0].quote.legs[1].arr="07:31"
+ assert.equal(live.parse(item,dates,time).rows[0].phase,"time")
+ const bad=record(),out=bad.rows[0].quote.legs[0]
+ out.op="CX"
+ assert.equal(live.parse(bad,dates,time).rows[0].phase,"incomplete")
+})
+test("A date/time request includes no saved work rules and cannot leak into an unrestricted cache",async()=>{
+ const before=globalThis.fetch,calls=[]
+ try{
+   globalThis.fetch=async(s,c)=>{
+     calls.push(JSON.parse(c.body))
+     const payload=record()
+     return {ok:true,json:async()=>payload}
+   }
+   const result=await live.run(dates,()=>{},null,{time})
+   assert.deepEqual(calls,[{dates,time}])
+   assert.ok(result.rows[0].quote)
+   await assert.rejects(live.run(dates,()=>{},null,{time:["invalid"]}),/time/)
+   assert.equal(calls.length,1)
+ }finally{globalThis.fetch=before}
+})
+test("Only the relevant last comparison and newer checks lead the background board",()=>{
+ const q=record().rows[0].quote
+ const log={began:now-3700000,finished:now-3600000,results:[{date:dates[0],status:{UO:"verified"}}]}
+ q.observedAt=log.began+5000
+ assert.equal(live.onBoard(q,log,now),true)
+ assert.equal(live.onBoard({...q,observedAt:now-6*3600000},log,now),false)
+ assert.equal(live.onBoard({...q,previousFlight:true},log,now),false)
+ assert.equal(live.onBoard(q,log,now+19*3600000),false)
+ log.results[0].status.UO="unmatched"
+ assert.equal(live.onBoard(q,log,now),false)
+})
+test("An updated flight number is shown as a dated service without inventing a return ticket",()=>{
+ const leg=record().rows[0].quote.legs[0]
+ const day={i:0,date:leg.date,rows:[leg],checked:now-60000}
+ const board={calendar:[day,{...day,checked:now-1000}],log:{routes:[{i:0,number:leg.number,first:now-60000}]}}
+ const shown=live.serviceMap(board,now)
+ assert.equal(shown.length,1)
+ assert.equal(shown[0].added,true)
+ assert.equal(shown[0].checked,now-1000)
+ assert.equal(shown[0].price,undefined)
+ assert.deepEqual(live.serviceMap(board,now+15*86400000),[])
+})
