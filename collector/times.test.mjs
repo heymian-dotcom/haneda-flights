@@ -2,7 +2,7 @@ import {test} from "node:test"
 import assert from "node:assert/strict"
 import {carrierOptions} from "./find.mjs"
 import {localDay,plus} from "./segments.ts"
-import {scan} from "./scan.mjs"
+import {scan,outsideHours} from "./scan.mjs"
 import "../times.js"
 globalThis.window={}
 await import("../live.js")
@@ -109,4 +109,23 @@ test("An updated flight number is shown as a dated service without inventing a r
  assert.equal(shown[0].checked,now-1000)
  assert.equal(shown[0].price,undefined)
  assert.deepEqual(live.serviceMap(board,now+15*86400000),[])
+})
+test("Rule out a departure only with that operator's recent dated timetable",async()=>{
+ const sample=record().rows[0].quote.legs
+ const calendar=sample.map((l,i)=>({date:l.date,i,checked:now-30000,rows:[l]}))
+ const late=["22:30-23:59","","",""]
+ assert.equal(outsideHours(calendar,dates[0],"UO",late,now),true)
+ assert.equal(outsideHours(calendar,dates[0],"UO",late,now+900000),false)
+ assert.equal(outsideHours(calendar,dates[0],"CX",late,now),false)
+ assert.equal(outsideHours(calendar,dates[0],"UO",time,now),false)
+ assert.equal(outsideHours(calendar,dates[0],"UO",["","","","06:11-15:00"],now),true)
+ const browser={newContext:async()=>({close:async()=>{}})}
+ const called=[]
+ const options={time:late,pauseFor:async()=>{},archive:[],reader:async()=>({
+   read:async(d,op)=>{called.push(op);return {reason:"incomplete"}},close:async()=>{}
+ })}
+ const result=await scan(browser,dates,calendar,()=>{},options)
+ assert.deepEqual(called.sort(),["CX","JL","NH"])
+ assert.equal(result.rows.find(r=>r.op==="UO").phase,"window")
+ assert.equal(result.sales.length,0)
 })

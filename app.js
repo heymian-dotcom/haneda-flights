@@ -280,7 +280,7 @@
     const group=scoped().filter(forTrip);
     $("#airlines").innerHTML=["",...ops].map(op=>{
       const rows=currentRows().filter(r=>!op||r.op===op);
-      const candidates=group.filter(q=>forTrip(q)&&q.price&&q.type==="seller"&&(!op||q.op===op));
+      const candidates=group.filter(q=>q.price&&q.type==="seller"&&(!op||q.op===op));
       const offers=candidates.filter(q=>matches(q,{...filters,op})).sort((a,b)=>Number(fresh(b))-Number(fresh(a))||a.price-b.price);
       const best=offers.find(q=>!q.previousFlight)||offers[0];
       const pending=rows.find(r=>live.ongoing.includes(r.phase)&&r.phase!=="waiting")||rows.find(r=>r.phase==="waiting");
@@ -716,6 +716,9 @@
   }
   function automatic(){
     leaveSearch();trip=null;tripPrices=[];tripForm.hidden=true;depField.value="";
+    if(location.protocol!=="file:"&&params.has("custom")){
+      const url=new URL(location.href);url.searchParams.delete("custom");history.replaceState(null,"",url);
+    }
     filters={...filters,date:"",out:"",back:""};store("filters",filters);
     all=cleanPrices();shown=6;tableLimit=4;render();
   }
@@ -1049,6 +1052,7 @@
     compare(comparison);
   }
   const shared=dialog.open||exactAvailable;
+  if(!shared&&params.get("custom")==="1")openTrip(null,false);
   const sharedDate=exactAvailable?exactPair:shared?(dialog.dataset.mode==="flight"?pair(byId(dialog.dataset.id)):comparison):null;
   async function readShared(){
     // No new search and no unrelated travel dates. A receipt for a
@@ -1087,7 +1091,7 @@
     if(dialog.open)return;
     firstVisit=false;
     const pending=live.restore();
-    if(pending){
+    if(pending&&params.get("custom")!=="1"){
       if(pending.dates.length===1&&clockRanges.eligible(pending.dates[0],todayHK())){
         trip={date:pending.dates[0],time:pending.time};all=cleanPrices();
       }

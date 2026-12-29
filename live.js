@@ -5,7 +5,7 @@ window.liveFares=(()=>{
   const phases={
     waiting:"等候查價",retry:"稍後重試",search:"搜尋直航",airline:"篩選班次",flights:"核對班號",checkout:"核實連稅價",schedule:"對照班表",
     unavailable:"來源未連上",timeout:"查價逾時",incomplete:"資料未齊",operator:"班號未吻合",unmatched:"班表未吻合",
-    time:"未見符合時段嘅航班",notListed:"未見直航報價",tax:"稅費未確認",expired:"票價已變",challenge:"網站要求驗證",paused:"暫停查價",verified:"已核價"
+    window:"班表時段不符",time:"未見時段報價",notListed:"未見直航報價",tax:"稅費未確認",expired:"票價已變",challenge:"網站要求驗證",paused:"暫停查價",verified:"已核價"
   };
   const ongoing=["waiting","retry","search","airline","flights","checkout","schedule"];
   const dateOK=d=>typeof d==="string"&&/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
