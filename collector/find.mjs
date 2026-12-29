@@ -1,0 +1,247 @@
+// Only interact with public flight results and the displayed price summary.
+// An ephemeral browser context is closed after the batch. No passenger or payment step.
+import {existsSync} from "node:fs"
+import {chromium} from "playwright-core"
+import {cards,blocked,calendarDate,compact,itinerary,isPair,makeLeg,sellerData,sellerRow,skyURL,tables,saleQuote} from "./browser.ts"
+import {code} from "./operator.ts"
+import {sameLeg,localDay} from "./segments.ts"
+export function launch(){
+ const executablePath=process.env.CHROMIUM_PATH||["/usr/bin/chromium","/usr/bin/google-chrome"].find(existsSync)
+ return chromium.launch({executablePath,headless:true,timeout:25000})
+}
+class Missing extends Error {constructor(reason){super(reason);this.reason=reason}}
+const fail=(reason="incomplete")=>{throw new Missing(reason)}
+export const reason=e=>e instanceof Missing?e.reason:"unavailable"
+function failureCode(e){
+ if(e instanceof Missing)return e.reason
+ if(e?.name==="TimeoutError")return "timeout"
+ const code=e?.message?.match(/net::(ERR_[A-Z_]{2,54})/)
+ return code?.[1]||"unavailable"
+}
+const visible=async page=>{
+ const s=compact(await page.locator('body').innerText({timeout:16000}))
+ if(blocked(s))fail("challenge")
+ return s
+}
+const host=(p,h)=>{let u;try{u=new URL(p.url())}catch{return false}return u.protocol==="https:"&&(u.hostname===h||u.hostname==="www."+h)}
+async function open(p,url,h){
+ for(let i=0;i<2;i++){
+  const r=await p.goto(url,{waitUntil:"domcontentloaded",timeout:36000})
+  if([401,403,429,432].includes(r?.status()))fail("challenge")
+  if(!host(p,h))fail("unavailable")
+  if(r?.ok())return
+  if(![502,503,504].includes(r?.status())||i>0||r.headers()["retry-after"])fail("unavailable")
+  if(blocked(await p.locator("body").innerText({timeout:3500})))fail("challenge")
+  await p.waitForTimeout(12500)
+ }
+ fail("unavailable")
+}
+// A settled result is the first source of dates, not of sale totals.
+async function search(page,d){
+ await open(page,skyURL(d),"skyscanner.com.hk")
+ const start=Date.now()
+ let sorted=false,consented=false,before=""
+ while(Date.now()-start<55000){
+  await page.waitForTimeout(1050)
+  const s=await visible(page)
+  if(!host(page,"skyscanner.com.hk"))fail("unavailable")
+  if(!consented){
+   const essential=page.getByText("Accept essential only",{exact:true}).filter({visible:true}).first()
+   if(await essential.isVisible()){
+    // The cookie dialog can re-render while the list is changing.
+    try{await essential.click({timeout:4800});consented=true}catch{consented=!(await essential.isVisible())}
+    continue
+   }
+  }
+  if(/no results found|no flights found|there are no direct flights|we couldn.t find any flights/i.test(s))fail("incomplete")
+  if(!sorted&&/results sorted by (?!Cheapest)/i.test(s)){
+   const cheapest=page.locator("label").filter({has:page.getByTestId("FqsTab_CHEAPEST")}).first()
+   if(await cheapest.isVisible()){await cheapest.click({timeout:4500});sorted=true;continue}
+  }
+  const list=cards(s,d)
+  if(!list.length)continue
+  const value=JSON.stringify(list.slice(0,3))
+  if(before===value&&Date.now()-start>10500)return list
+  before=value
+ }
+ fail("incomplete")
+}
+async function essentialOnly(p){
+ const btn=p.getByText("Accept essential only",{exact:true}).filter({visible:true}).first()
+ if(await btn.isVisible()){
+    await btn.click({timeout:6200})
+    await p.waitForTimeout(650)
+    return true
+ }
+ return false
+}
+async function providers(p,d,card){
+ await essentialOnly(p)
+ await p.getByLabel("Select Flight Option "+card.index,{exact:true}).first().click({timeout:13000})
+ const start=Date.now()
+ let seen,tea
+ while(Date.now()-start<32000){
+  await p.waitForTimeout(1000)
+  const s=await visible(p)
+  if(await essentialOnly(p))continue
+  if(s.includes("Skyscanner never takes a cut")){
+   const close=p.getByText("Continue",{exact:true}).filter({visible:true}).first()
+   if(await close.isVisible()){await close.click({timeout:3200});continue}
+  }
+  if(!s.includes("Flight details")||!s.includes("Prices in HKD"))continue
+  const legs=itinerary(s,d,card)
+  if(!legs)fail("operator")
+  if(!host(p,"skyscanner.com.hk"))fail("unavailable")
+  if(!s.includes("Book your ticket")&&Date.now()-start<21000)continue
+  const price=sellerRow(s)
+  if(!price){if(Date.now()-start>13500)fail("incomplete");continue}
+  if(tea===price&&seen&&Date.now()-start>6100)return {legs,price}
+  tea=price;seen=true
+ }
+ fail("incomplete")
+}
+async function checkout(p,d){
+ // The sole external navigation is a “Go to site” link. No purchase controls.
+ const sel=p.locator('a[aria-label="Select TeaFlight."]').filter({visible:true})
+ await sel.first().waitFor({timeout:6200})
+ if(await sel.count()!==1)fail("incomplete")
+ // Skyscanner may use a noopener target. Detect the new tab on our
+ // isolated, one-itinerary context. Never follow any URL from the DOM.
+ if((await p.getByText("Skyscanner never takes a cut",{exact:true}).count())&&await p.getByText("Continue",{exact:true}).first().isVisible()){
+  await p.getByText("Continue",{exact:true}).first().click({timeout:4000})
+ }
+ const ctx=p.context(),previous=new Set(ctx.pages())
+ for(let attempt=0;attempt<4;attempt++){
+   const entry=await visible(p)
+   if(await essentialOnly(p))continue
+   if(entry.includes("Skyscanner never takes a cut")||entry.includes("we search 500+ sites")){
+     const dismiss=p.getByText("Continue",{exact:true}).filter({visible:true}).first()
+     if(await dismiss.isVisible()){await dismiss.click({timeout:4500});await p.waitForTimeout(650)}
+   }
+   try{await sel.click({timeout:4100});break}
+   catch(e){
+    if(ctx.pages().some(x=>!previous.has(x)))break
+    if(attempt===3)throw e
+    await p.waitForTimeout(600)
+   }
+ }
+ const startTab=Date.now()
+ let t
+ while(Date.now()-startTab<33000){
+   await p.waitForTimeout(520)
+   t=ctx.pages().find(x=>!previous.has(x)&&host(x,"teaflight.com"))
+   if(t)break
+   for(const x of ctx.pages())if(!previous.has(x)&&x.url()!=="about:blank"&&await x.locator("body").count()){
+     const s=await x.locator("body").innerText({timeout:2000}).catch(()=>"")
+     if(blocked(s))fail("challenge")
+   }
+ }
+ if(!t)fail("incomplete")
+ try{
+   const start=Date.now()
+   let quote,observed
+   while(Date.now()-start<55000){
+    await t.waitForTimeout(1150)
+    const s=await visible(t)
+    if(!host(t,"teaflight.com"))continue
+    if(/sold out|no longer available|no tickets left|price (has )?(increased|changed)|flight (is )?unavailable/i.test(s))fail("expired")
+    if(!s.includes("Price Details Passenger"))continue
+    const info=sellerData(s,d,Date.now())
+    if(!info){
+     if(Date.now()-start>30000){
+      fail("tax")
+     }
+     continue
+    }
+    if(!observed||info.price!==quote?.price){observed=info.observedAt;quote=info;continue}
+    if(Date.now()-observed<1700)continue
+    const detail=t.getByText(/Baggage Details and Refund Policy/).first()
+    if(await detail.isVisible()){
+     try{await detail.click({timeout:3800});await t.waitForTimeout(1200)}catch{/* Optional baggage disclosure. */}
+    }
+    const final=sellerData(await visible(t),d,observed)
+    if(!host(t,"teaflight.com")||!final||final.price!==info.price)fail("expired")
+    return final
+   }
+   fail("incomplete")
+ }finally{await t.close().catch(()=>{})}
+}
+export async function operating(context,d,i){
+ const p=await context.newPage(),date=i?d.back:d.depart
+ try{
+  await open(p,tables[i],"flightconnections.com")
+  const starting=await visible(p)
+  if(!starting.includes(i?"from Tokyo (HND) to Hong Kong (HKG)":"from Hong Kong (HKG) to Tokyo (HND)"))fail("airport")
+  const cal=p.locator(".route-page-full-schedule .datepicker:visible").first()
+  await cal.waitFor({timeout:11000})
+  const month=Number(date.slice(5,7))-1,year=Number(date.slice(0,4))
+  const day=cal.locator('.datepicker--cell-day[data-year="'+year+'"][data-month="'+month+'"][data-date="'+Number(date.slice(-2))+'"]:not(.-other-month-):not(.-disabled-)')
+  for(let j=0;!(await day.count())&&j<5;j++){
+   await cal.locator(".datepicker--nav-action").last().click({timeout:3500})
+   await p.waitForTimeout(520)
+  }
+  if(!await day.isVisible())fail("operator")
+  const title=new Date(date).toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"})
+  if(compact(await cal.locator(".datepicker--nav-title").innerText())!==title)fail("operator")
+  await day.click({timeout:4600})
+  const panel=p.locator(".schedule-window:visible").first()
+  await panel.waitFor({timeout:6200})
+  await p.waitForTimeout(620)
+  if(!host(p,"flightconnections.com")||!compact(await panel.innerText()).startsWith(calendarDate(date)+" "))fail("operator")
+  const rows=await panel.locator(".schedule-table-body .schedule-table-row:visible").evaluateAll(es=>es.map(e=>["dep","des","airline","flightno"].map(field=>e.querySelector("."+field)?.innerText.trim())))
+  const legs=rows.flatMap(([dep,arr,name,n])=>{
+   if(!name||!dep||!arr||!n)return []
+   const l=makeLeg(d,i,n,code(name),dep,arr)
+   return l?[l]:[]
+  })
+  if(!legs.length)fail("operator")
+  return legs
+ }finally{await p.close().catch(()=>{})}
+}
+const info=(brand,status,d)=>({brand,status,depart:d.depart,back:d.back,checked:Date.now()})
+// Reuse public static assets and the essential-only preference within one
+// finite comparison. Every search and seller summary is independently read.
+export const publicContext=b=>b.newContext({locale:"en-HK",acceptDownloads:false})
+export async function find(browser,d,show=()=>{},context){
+ if(!isPair(d,localDay(Date.now())))fail("expired")
+ const c=context||await publicContext(browser)
+ c.setDefaultTimeout(8500)
+ const p=await c.newPage(),status=[]
+ const result={depart:d.depart,back:d.back,status}
+ let brand="Sky"
+ try{
+  show("search")
+  const list=await search(p,d)
+  show("flights")
+  const item=list[0]
+  const {legs}=await providers(p,d,item)
+  status.push(info("Sky","reference",d))
+  brand="Tea"
+  show("checkout")
+  const detail=await checkout(p,d)
+  if(!legs.every((leg,i)=>sameLeg(leg,detail.ticket[i])))fail("operator")
+  status.push(info("Tea","fare",d))
+  await p.close().catch(()=>{})
+  brand="Schedule"
+  show("timetable")
+  const schedule=[]
+  for(const i of [0,1]){
+   const rows=await operating(c,d,i)
+   const named=rows.filter(x=>x.op===legs[i].op&&x.number===legs[i].number&&x.dep===legs[i].dep&&x.arr===legs[i].arr)
+   if(named.length!==1)fail("operator")
+   schedule.push(named[0])
+  }
+  const sale={...detail,market:legs,schedule}
+  const q=saleQuote(sale,Date.now())
+  if(!q)fail("operator")
+  status.push(info("Schedule","matched",d))
+  result.sale=sale
+ }catch(e){
+  result.reason=failureCode(e)
+  status.push(info(brand,reason(e),d))
+ }finally{
+  if(context)await Promise.all(c.pages().map(x=>x.close().catch(()=>{})))
+  else await c.close().catch(()=>{})
+ }
+ return result
+}

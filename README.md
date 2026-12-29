@@ -1,7 +1,37 @@
 # 羽田便 · 香港來回東京羽田
 
+**[開啟羽田便 · 睇航班及分享](https://heymian-dotcom.github.io/haneda-flights/)**
+
+<!-- board -->
+### 香港 ⇄ 東京羽田 · 已查報價
+
+以下為查價當刻嘅紀錄。按日期可到 Skyscanner 再查，價格及餘位隨時會變。起降為當地時間，+1 即翌日。
+
+| 出發及回程日期 | 去程 HKG → HND | 回程 HND → HKG | 來回連稅 | 查價時間（香港） |
+| --- | --- | --- | ---: | --- |
+| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,770** | 2026-12-29 11:42 |
+| [2027-02-23 至 2027-03-02](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270223/20270302?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO624　23:55–04:45 +1 | UO625　06:35–10:50 | **HK$1,917** | 2026-12-29 11:44 |
+| [2027-02-25 至 2027-03-01](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270225/20270301?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,939** | 2026-12-29 10:31 |
+| [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO623　23:55–04:15 +1 | **HK$1,940** | 2026-12-29 10:59 |
+| [2027-01-31 至 2027-02-05](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270131/20270205?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO623　23:55–04:15 +1 | **HK$1,944** | 2026-12-29 10:22 |
+| [2027-02-28 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270228/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,946** | 2026-12-29 11:45 |
+| [2027-03-05 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270305/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,962** | 2026-12-29 10:30 |
+| [2027-01-24 至 2027-02-08](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270124/20270208?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO622　17:55–22:45 | UO625　06:35–10:50 | **HK$2,437** | 2026-12-29 11:07 |
+| [2027-01-16 至 2027-01-20](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270116/20270120?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$2,542** | 2026-12-29 10:23 |
+<!-- end board -->
+
 為一位成人比較香港（HKG）及東京羽田（HND）之間的直航經濟艙來回票。介面以香港時間標示查價時間，航班起降時間則為當地時間，跨日到埗顯示 +1。
 
 每項報價來自 Skyscanner 的行程、TeaFlight Saver 的連稅總額，以及 FlightConnections 兩程的當日班表。售票與實際營運的班號、日期和時刻必須一致。排除聯營、轉機、成田、拆票及指定優惠。只比較已核對的日期及供應商，沒有確認航空公司官網最低價。票價和座位以付款前的訂票頁為準。
 
 公開分享版只載入航班及票價資料。收藏只儲存在此瀏覽器。首頁景色採用 [Unsplash 相片](https://images.unsplash.com/photo-1528164344705-47542687000d)，按 [Unsplash 授權](https://unsplash.com/license) 使用。
+
+## 使用
+
+下載整份專案並解壓，打開 `index.html` 就可以查看、排列及收藏。GitHub Pages 使用 main 分支根目錄。網站顯示發佈時取得的公開報價，15 分鐘後標示為舊報價，48 小時後自動隱藏。重新載入不會直接向供應商查價。
+
+## 維護票價
+
+在已安裝 Node.js 24.5+ 及 Chrome 或 Chromium 的電腦執行 `npm ci`、`npm test` 及 `npm run refresh`。可透過 `CHROMIUM_PATH` 指定瀏覽器路徑。預設重查上次最低、約十日及輪換的日期，亦可在指令後加上最多 12 組 `YYYY-MM-DD/YYYY-MM-DD`。只用公開頁面，不需輸入密鑰或登入。遇到驗證會停止，不會填寫旅客資料、留位或付款。
+
+更新成功後提交 `fares.js` 及 `README.md`。沒有新報價就保留原紀錄與原查價時間。工作日曆涵蓋至 2027 年底，之後須按香港政府公佈補充。

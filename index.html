@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>羽田便｜香港來回東京羽田直航機票</title>
+<meta name="description" content="香港直飛東京羽田，按來回連稅價、旅程長度同工作日揀機票。列明兩程實際班號、當地時間及行李。">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:type" content="website">
+<meta property="og:title" content="羽田便 · 香港 ⇄ 東京羽田">
+<meta property="og:description" content="兩程直航、排除聯營。一眼比較連稅來回價、起降時間同班號。">
+<meta property="og:image" content="https://heymian-dotcom.github.io/haneda-flights/fuji.webp">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="stylesheet" href="./style.css">
+<script defer src="./fares.js"></script>
+<script defer src="./app.js"></script>
+</head>
+<body>
+<header><div class="wide nav">
+ <div class="brand"><i class="brandIcon" aria-hidden="true"></i>羽田便</div>
+ <nav aria-label="我的航班">
+  <button id="favorites" class="plain" aria-pressed="false">收藏</button>
+  <button id="share" class="plain">分享</button>
+ </nav>
+</div></header>
+<main class="wide">
+ <div class="hero">
+  <div class="scenery" aria-hidden="true"></div>
+  <div class="herocopy">
+   <div class="eyebrow"><span class="stamp"></span>HKG &nbsp; / &nbsp; HND</div>
+   <h1>香港 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-label="來回"><path d="M2 7h19l-4-4M22 17H3l4 4"/></svg> 東京羽田</h1>
+   <p>直航來回 <i></i> 1 位成人 <i></i> 經濟艙</p>
+  </div>
+ </div>
+ <section aria-labelledby="title">
+  <div class="toolbar"><h2 id="title">推薦航班</h2><button id="refresh" class="secondary">重新載入</button></div>
+  <div class="sortline">
+   <div class="sorts" role="group" aria-label="排列次序">
+    <button data-sort="price" aria-pressed="true">最低價</button>
+    <button data-sort="work" aria-pressed="false">最慳假</button>
+    <button data-sort="days" aria-pressed="false">約十日</button>
+   </div>
+   <span class="micro" id="count" aria-live="polite"></span>
+  </div>
+  <p class="scope" id="scope">正在載入航班…</p>
+  <div id="tickets"></div>
+  <noscript>請開啟 JavaScript 查看航班及票價。</noscript>
+ </section>
+ <details class="scope">
+  <summary>票價、班號同工作日點計？</summary>
+  <p>只比較已查日期中，Skyscanner 直航結果同 TeaFlight Saver 售票頁相符嘅來回票。每次按最低價排序，核對票價及稅費，並用 FlightConnections 當日嘅<a href="https://www.flightconnections.com/flights-from-hkg-to-hnd" target="_blank" rel="noopener noreferrer">去程</a>及<a href="https://www.flightconnections.com/flights-from-hnd-to-hkg" target="_blank" rel="noopener noreferrer">回程班表</a>對照營運航司、班號同時間。排除聯營、分開出票及轉機。</p>
+  <p>查價時間以香港時間計。15 分鐘後標為上次報價，48 小時後退出推薦。重新載入只會讀取最新發佈嘅報價。未覆蓋所有日期或航空公司官網，實際售價及餘位以訂票前確認為準。</p>
+  <p>起降時間均為當地時間，+1 即翌日。行程由出發計至實際抵港日，首尾都計。工作日按香港星期一至五扣除<a href="https://www.gov.hk/tc/about/abouthk/holiday/" target="_blank" rel="noopener noreferrer">公眾假期</a>，實際請假日數視乎個人安排。收藏只會留喺呢部裝置。</p>
+ </details>
+</main>
+<dialog class="sheet" id="dialog" aria-labelledby="dialogTitle"></dialog>
+<div id="feedback" role="status" hidden></div>
+</body>
+</html>

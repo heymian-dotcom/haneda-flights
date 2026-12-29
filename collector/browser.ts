@@ -1,0 +1,138 @@
+import {code} from "./operator.ts"
+import {segment,restricted,sameLeg,flightId,localDay,compare,plus,validDate,type Segment,type Dates} from "./segments.ts"
+import {holidays,coveredThrough} from "./holidays.ts"
+export const lifetime=15*60*1000
+
+export const tables=["https://www.flightconnections.com/flights-from-hkg-to-hnd","https://www.flightconnections.com/flights-from-hnd-to-hkg"] as const
+export const skyURL=(pair:Dates)=>compare(pair.depart,pair.back).replace("zh-HK","en-GB")
+export const compact=(s:string)=>s.replace(/[\u200b-\u200f\ufeff]/g,"").replace(/\s+/g," ").trim()
+export const blocked=(s:string)=>/security verification|you are human|verify (that )?you are|are you a (real user|robot)|unusual traffic|access denied|^Just a moment|^Challenge Validation|are not a robot|real person|robot check|press and hold|人機驗證|驗證您是/i.test(s)
+const excluded=(s:string)=>restricted(s)||/\b(?:NRT|TYO|Narita)\b|separate booking|more than one ticket|multi[- ]ticket|per one.way|virtual interlin|transfers? required|sold separately|code[ -]?share|operated by|member.?s? price|member fare|log in to (?:get|unlock)|pay with (?:a |your )?(visa|mastercard|card|amex|unionpay)|using a (?:visa|card)|card (?:discount|offer)|promo code required|fee (?:will be )?added|tax(?:es)? (?:not |to be )?(?:excluded|payable)|聯營|共用班號|分開出票|成田|指定信用卡|會員價/i.test(s)
+const clock="([0-2]\\d:[0-5]\\d)"
+const money="HK\\$([1-9][\\d,]*(?:\\.\\d{1,2})?)"
+const amount=(s:string)=>/^(?:[1-9]\d{0,5}|[1-9]\d{0,2},\d{3})(?:\.\d{1,2})?$/.test(s)?Number(s.replaceAll(",","")):NaN
+const validAmount=(x:unknown):x is number=>typeof x==="number"&&x>0&&x<=200000&&Number.isFinite(x)&&x===Math.round(x*100)/100
+const cents=(n:number)=>Math.round(n*100)
+const longDate=(s:string)=>new Date(s).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
+const dd=(d:string)=>String(Number(d.slice(-2)))
+const shortMonth=(d:string)=>new Date(d).toLocaleDateString("en-US",{month:"short",timeZone:"UTC"})
+const weekday=(d:string)=>new Date(d).toLocaleDateString("en-US",{weekday:"short",timeZone:"UTC"})
+const skyDate=(d:string)=>weekday(d)+", "+dd(d)+" "+shortMonth(d)
+const agencyDate=(d:string)=>weekday(d)+", "+shortMonth(d)+" "+d.slice(-2)
+export const calendarDate=(d:string)=>shortMonth(d)+" "+dd(d)+" "+new Date(d).toLocaleDateString("en-US",{weekday:"long",timeZone:"UTC"})
+export type Pair=[Segment,Segment]
+export type SearchCard={index:number,price:number,operators:string[],times:string[]}
+export type BrowserSale=Dates&{
+  market:Pair, ticket:Pair, schedule:Pair, adult:1, cabin:"economy", returnTicket:true, direct:true, currency:"HKD",
+  publicFare:true, taxIncluded:true, seller:"TeaFlight",product:"Saver",price:number,base:number,taxes:number,
+  observedAt:number,checkedBags:0,carryOn:0|"unknown",personal:true
+}
+export const isPair=(d:Dates,today:string)=>!!d&&validDate(d.depart)&&validDate(d.back)&&d.depart>today&&d.depart<=plus(today,90)&&d.back>=plus(d.depart,1)&&d.back<=plus(d.depart,34)
+const city=["Hong Kong Intl","Tokyo Haneda"],iata=["HKG","HND"]
+// Accept the actual sorted list, not the amount on a tab or “from” tile.
+// The selector is the result's accessible index, never a CSS position.
+export function cards(raw:string,d:Dates){
+ const s=compact(raw),result:SearchCard[]=[]
+ if(blocked(s)||!s.includes("Hong Kong (HKG) - Tokyo (HND) 1 adult, Economy")||!s.includes("Departure date "+skyDate(d.depart)+" • Return date "+skyDate(d.back))||!/results sorted by Cheapest/i.test(s)||/Loading results|Checking \d+ of \d+ providers/i.test(s))return result
+ for(const m of s.matchAll(/Flight option (\d+): Total cost (.{1,1150}?)(?=Flight option \d+:|$)/gi)){
+   const summary=m[2].split("Prices include taxes and charges.")
+   if(summary.length<2||excluded(summary[0])||/separate tickets|split (ticket|booking)/i.test(summary[1]))continue
+   const price=amount(summary[0].match(new RegExp("^"+money+"\\. "))?.[1]||"")
+   const a=summary[0].match(/Outbound flight with ([^.]+)\. Departing from Hong Kong Intl at (\d\d:\d\d), arriving in Tokyo Haneda at (\d\d:\d\d)(, one day later)?\. Direct flight taking/)
+   const b=summary[0].match(/Inbound flight with ([^.]+)\. Departing from Tokyo Haneda at (\d\d:\d\d), arriving in Hong Kong Intl at (\d\d:\d\d)(, one day later)?\. Direct flight taking/)
+   if(a&&b&&validAmount(price)&&code(a[1])&&code(b[1])&&[a,b].every(x=>(x[2]>x[3])===!!x[4]))result.push({price,index:Number(m[1]),operators:[code(a[1]),code(b[1])],times:[a[2],a[3],b[2],b[3]]})
+ }
+ return result.sort((a,b)=>a.price-b.price)
+}
+export function makeLeg(d:Dates,i:0|1,n:string,op:string,dep:string,arr:string,minutes?:number){
+ const date=i?d.back:d.depart
+ return segment(d,i,n,op,{id:iata[i],date,time:dep},{id:iata[1-i],date:plus(date,Number(arr<dep)),time:arr},minutes)
+}
+export function itinerary(raw:string,d:Dates,card:SearchCard):Pair|undefined{
+ const s=compact(raw),detail=s.split(/Complete your trip|Book your ticket|Checking prices and availability/)[0]
+ if(!/1 traveller • Return • Economy class/.test(detail)||!detail.includes("Outbound "+skyDate(d.depart)+" "+d.depart.slice(0,4))||
+   !detail.includes("Return "+skyDate(d.back)+" "+d.back.slice(0,4))||!s.includes("Prices in HKD")||blocked(s)||excluded(detail)||detail.split("Flight number ").length!==3)return
+ const legs=([0,1] as const).map(i=>{
+  const piece=detail.split("Leg "+(i+1)+" flight with ")[1]?.split("Leg "+(i+1)+" flight arrives")[0]
+  if(!piece)return
+  const m=piece.match(/^([^.]*)\. Flight number ([A-Z0-9]{2} ?\d{1,4})\. (.{2,65}?) ([A-Z0-9]{2} ?\d{1,4}) Departing from /)
+  if(!m||flightId(m[2])!==flightId(m[4])||code(m[1])!==code(m[3])||code(m[1])!==card.operators[i])return
+  const leg=makeLeg(d,i,m[2],code(m[1]),card.times[i*2],card.times[i*2+1])
+  if(leg&&piece.includes("Departing from "+city[i]+", "+leg.dep+", "+longDate(leg.date)+".")&&piece.includes("Arriving at "+city[1-i]+", "+leg.arr+", "+longDate(leg.arrive)+".")&&piece.includes("Direct flight taking"))return leg
+ })
+ if(legs[0]&&legs[1])return [legs[0],legs[1]]
+}
+export function sellerRow(raw:string){
+ const rows=compact(raw).split(/Option \d+: /).slice(1)
+ for(const x of rows){
+  const offer=x.split("Go to site")[0]
+  if(!x.startsWith("TeaFlight ")||excluded(offer)||!x.includes("Go to site"))continue
+  const m=offer.match(new RegExp(money+" total\\. "+money))
+  if(m&&m[1]===m[2]&&validAmount(amount(m[1])))return amount(m[1])
+ }
+}
+// The seller page must itself show both legs, both fares in one summary for
+// a single adult, HKD itemisation and the Saver selection. No extrapolation.
+export function sellerData(raw:string,d:Dates,when:number){
+ const s=compact(raw)
+ const head=s.split("Please select your ticket")[0]
+ const pricing=s.split("Price Details")[1]?.split("Partner")[0]
+ const saver=s.split(" Saver ")[1]?.split("Baggage Details and Refund Policy")[0]
+ if(!pricing||!saver||!s.includes("Please select your ticket")||blocked(s)||excluded(s.split("Baggage Details and Refund Policy")[0]+" "+pricing)||!saver.includes("Non-refundable")||
+    /sold out|no longer available|not available anymore|price (has )?(increased|changed)|flight (is )?unavailable|no tickets left|additional (mandatory|payment) fee|booking fee applies|separate tickets|pay with visa|credit card only|member.?s? fare|promo code required/i.test(s))return
+ const m=pricing.match(new RegExp("^ Passenger ?1 Adult \\(≥ ?12 years\\) "+money+" Fare "+money+" Taxes & fees "+money+" Total "+money+" ?$"))
+ const priceLine=saver.match(new RegExp("^"+money+" Personal Item .*?Check-in Bag 0 kg"))
+ if(!m||!priceLine||priceLine[1]!==m[1]||m[1]!==m[4]||Array.from(s.matchAll(new RegExp("Total "+money,"g"))).some(row=>row[1]!==m[4]))return
+ const [price,base,taxes]=[m[1],m[2],m[3]].map(amount)
+ if(![price,base,taxes].every(validAmount)||cents(price)!==cents(base)+cents(taxes))return
+ const sections=head.split(/ Depart | Return /)
+ if(sections.length!==3||!head.includes(" Depart ")||!head.includes(" Return "))return
+ const legs=([0,1] as const).map(i=>{
+  const date=i?d.back:d.depart,airports=["HKG Hong Kong International Airport","HND Haneda Airport"]
+  const r=new RegExp("^"+agencyDate(date)+" (\\d+)h(?: (\\d+)m)? "+clock+" "+airports[i]+"(?: T[0-9A-Z]+)? (.{2,50}?) ([A-Z0-9]{2} ?\\d{1,4})(?: [^:]{1,40})? Economy "+clock+"(?: (\\d\\d-\\d\\d))? "+airports[1-i]+"(?: T[0-9A-Z]+)? ?$")
+  const m=sections[i+1].match(r)
+  if(!m)return
+  const leg=makeLeg(d,i,m[5],code(m[4]),m[3],m[6],Number(m[1])*60+Number(m[2]||0))
+  if(!leg||(m[7]||date.slice(5))!==leg.arrive.slice(5))return
+  return leg
+ })
+ if(!legs[0]||!legs[1])return
+ const bags=s.split("Baggage Depart ")[1]?.split("Change & Refund Policy")[0]||""
+ const noBags=(bags.match(/Personal Item Implemented according to airline regulations Carry-on Bag No free carry-on baggage Check-in Bag No free checked baggage/g)||[]).length===2
+ return {depart:d.depart,back:d.back,ticket:[legs[0],legs[1]] as Pair,adult:1,cabin:"economy",returnTicket:true,direct:true,currency:"HKD",
+   publicFare:true,taxIncluded:true,seller:"TeaFlight",product:"Saver",price,base,taxes,observedAt:when,
+   checkedBags:0,carryOn:noBags?0:"unknown",personal:true} as const
+}
+const saleKeys=new Set("depart back market ticket schedule adult cabin returnTicket direct currency publicFare taxIncluded seller product price base taxes observedAt checkedBags carryOn personal".split(" "))
+const segKeys=new Set("date arrive dep arr number op".split(" "))
+// Only typed public facts cross the browser boundary. Reconstruct each leg
+// independently and re-evaluate the route and dates on the receiving server.
+export function saleQuote(value:unknown,now:number,archive=false){
+ const x=value as BrowserSale
+ if(!x||typeof x!=="object"||!isPair(x,localDay(now))||Object.keys(x).some(k=>!saleKeys.has(k)))return
+ if(x.seller!=="TeaFlight"||x.product!=="Saver"||x.adult!==1||x.direct!==true||x.returnTicket!==true||x.currency!=="HKD"||x.publicFare!==true||
+    x.cabin!=="economy"||x.taxIncluded!==true||x.personal!==true||x.checkedBags!==0||(x.carryOn!==0&&x.carryOn!=="unknown")||
+    ![x.price,x.base,x.taxes].every(validAmount)||cents(x.price)!==cents(x.base)+cents(x.taxes)||
+    !Number.isSafeInteger(x.observedAt)||x.observedAt>now||now-x.observedAt>=(archive?172800000:lifetime))return
+ for(const pair of [x.market,x.ticket,x.schedule]){
+  if(!Array.isArray(pair)||pair.length!==2)return
+  for(const i of [0,1] as const){
+   const l=pair[i]
+   if(!l||typeof l!=="object"||Object.keys(l).some(k=>!segKeys.has(k))||!Object.values(l).every(v=>typeof v==="string")||typeof l.dep!=="string"||typeof l.arr!=="string"||typeof l.op!=="string")return
+   const check=makeLeg(x,i,l.number,l.op,l.dep,l.arr)
+   if(!check||!sameLeg(check,l)||!sameLeg(l,x.market[i]))return
+  }
+ }
+
+ const [a,b]=x.ticket
+ const days=(Date.parse(b.arrive)-Date.parse(a.date))/86400000+1
+ if(days<3||b.arrive>coveredThrough)return
+ let weekdays=0
+ for(let d=a.date;d<=b.arrive;d=plus(d,1)){
+   if(new Date(d).getUTCDay()%6&&!holidays[d])weekdays++
+ }
+ if(weekdays>14)return
+ // No free text, user settings, links or browser state in the public record.
+ return {legs:[a,b].map(({op,number,date,arrive,dep,arr})=>({op,number,date,arrive,dep,arr})),
+   price:x.price,base:x.base,taxes:x.taxes,carryOn:x.carryOn,observedAt:x.observedAt}
+}
