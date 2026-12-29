@@ -12,7 +12,7 @@ export async function launch(){
 class Missing extends Error {constructor(reason){super(reason);this.reason=reason}}
 const fail=(reason="incomplete")=>{throw new Missing(reason)}
 export const reason=e=>e instanceof Missing?e.reason:"unavailable"
-function failureCode(e){
+export function failureCode(e){
  if(e instanceof Missing)return e.reason
  if(e?.name==="TimeoutError")return "timeout"
  const code=e?.message?.match(/net::(ERR_[A-Z_]{2,54})/)
@@ -36,15 +36,30 @@ async function open(p,url,h){
  }
  fail("unavailable")
 }
+// Diagnostics deliberately contain only fixed category names and counts.
+// Never put supplier content, URLs, account data or browser state in logs.
+export function readiness(text){
+ const flags={
+   airports:text.includes("Hong Kong (HKG) - Tokyo (HND)"),economy:text.includes("1 adult, Economy"),
+   dates:text.includes("Departure date"),sorted:/results sorted by Cheapest/i.test(text),
+   loaded:!/Loading results|Checking \d+ of \d+ providers/i.test(text),currency:text.includes("HK$"),
+   taxes:/Prices include taxes and charges/i.test(text),direct:/Direct flight taking/i.test(text),
+   consent:/accept essential only/i.test(text),error:/something went wrong|unable to load|couldn.t connect|please try again/i.test(text),
+   verify:blocked(text),script:/enable javascript|javascript is disabled/i.test(text)
+ }
+ return Object.entries(flags).filter(([,v])=>v).map(([k])=>k).join(",")+
+   " cards="+(text.match(/Flight option \d+:/gi)||[]).length+" characters="+text.length
+}
 // A settled result is the first source of dates, not of sale totals.
 async function search(page,d,returning=false){
  if(!returning)await open(page,skyURL(d),"skyscanner.com.hk")
  const start=Date.now()
- let sorted=false,consented=false,before="",stableSince=0
+ let sorted=false,consented=false,before="",stableSince=0,diagnostic=""
  while(Date.now()-start<(returning?7800:55000)){
   await page.waitForTimeout(450)
   const s=await visible(page)
   if(!host(page,"skyscanner.com.hk"))fail("unavailable")
+  if(process.env.GITHUB_ACTIONS)diagnostic=readiness(s)
   if(!consented){
    const essential=page.getByText("Accept essential only",{exact:true}).filter({visible:true}).first()
    if(await essential.isVisible()){
@@ -66,6 +81,7 @@ async function search(page,d,returning=false){
   if(before!==value){before=value;stableSince=Date.now();continue}
   if(Date.now()-stableSince>=800)return list
  }
+ if(!returning&&diagnostic)console.log("Results did not settle:",diagnostic)
  // The deadline elapsed before results settled. Only this transient
  // condition is retryable. Verification prompts stop the search.
  fail("timeout")
@@ -205,12 +221,16 @@ async function checkout(p,d){
 }
 export async function operating(context,d,i){
  const p=await context.newPage(),date=i?d.back:d.depart
+ let step="route"
  try{
   await open(p,tables[i],"flightconnections.com")
   const starting=await visible(p)
+  step="airport"
   if(!starting.includes(i?"from Tokyo (HND) to Hong Kong (HKG)":"from Hong Kong (HKG) to Tokyo (HND)"))fail("airport")
+  step="calendar"
   const cal=p.locator(".route-page-full-schedule .datepicker:visible").first()
   await cal.waitFor({timeout:11000})
+  step="date"
   const month=Number(date.slice(5,7))-1,year=Number(date.slice(0,4))
   const day=cal.locator('.datepicker--cell-day[data-year="'+year+'"][data-month="'+month+'"][data-date="'+Number(date.slice(-2))+'"]:not(.-other-month-):not(.-disabled-)')
   for(let j=0;!(await day.count())&&j<5;j++){
@@ -221,10 +241,12 @@ export async function operating(context,d,i){
   const title=new Date(date).toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"})
   if(compact(await cal.locator(".datepicker--nav-title").innerText())!==title)fail("operator")
   await day.click({timeout:24000})
+  step="panel"
   const panel=p.locator(".schedule-window:visible").first()
   await panel.waitFor({timeout:11500})
   await p.waitForTimeout(620)
   if(!host(p,"flightconnections.com")||!compact(await panel.innerText()).startsWith(calendarDate(date)+" "))fail("operator")
+  step="flights"
   const rows=await panel.locator(".schedule-table-body .schedule-table-row:visible").evaluateAll(es=>es.map(e=>["dep","des","airline","flightno"].map(field=>e.querySelector("."+field)?.innerText.trim())))
   const legs=rows.flatMap(([dep,arr,name,n])=>{
    if(!name||!dep||!arr||!n)return []
@@ -233,6 +255,9 @@ export async function operating(context,d,i){
   })
   if(!legs.length)fail("operator")
   return legs
+ }catch(e){
+  if(process.env.GITHUB_ACTIONS)console.log("Timetable",date,i,step,failureCode(e))
+  throw e
  }finally{await p.close().catch(()=>{})}
 }
 const info=(brand,status,d)=>({brand,status,depart:d.depart,back:d.back,checked:Date.now()})

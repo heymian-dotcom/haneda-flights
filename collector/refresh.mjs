@@ -40,7 +40,14 @@ try{
      break
    }
    const before=board.calendar.map(x=>x.checked)
-   const outcome=await scan(browser,[d.depart+"/"+d.back],structuredClone(board.calendar),()=>{},{maxScheduleAge:0})
+   const lap=Date.now(),stage=new Set()
+   console.log("Checking",d.depart,d.back)
+   const outcome=await scan(browser,[d.depart+"/"+d.back],structuredClone(board.calendar),({rows})=>{
+     for(const {phase} of rows)if(!stage.has(phase)){
+       stage.add(phase)
+       console.log("Stage",phase,Math.round((Date.now()-lap)/1000),"s")
+     }
+   },{maxScheduleAge:0})
    const updated=outcome.calendar.filter(x=>!before.includes(x.checked))
    if(updated.length){
      combine(board,updated)
@@ -53,6 +60,10 @@ try{
      changed=true
    }
    if(outcome.rows.some(x=>["challenge","paused"].includes(x.phase)))break
+   if(!stage.has("airline")&&outcome.rows.every(r=>r.phase==="timeout")){
+     console.log("The search page timed out on both lanes. Stopping repeated requests.")
+     break
+   }
    if(d!==dates.at(-1))await wait(3000)
  }
 }finally{await browser.close()}
