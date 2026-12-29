@@ -29,11 +29,11 @@ export function checkBoard(data){
  }
  return data
 }
-const format=data=>"window.flightBoard = "+JSON.stringify(data,null,2)+";\n"
+const format=(data,indent)=>"window.flightBoard = "+JSON.stringify(data,null,indent)+";\n"
 export function readBoard(){
  const source=readFileSync(file,"utf8")
  const result=JSON.parse(source.slice("window.flightBoard = ".length,-2))
- guard(format(result)===source)
+ guard(format(result)===source||format(result,2)===source)
  return checkBoard(result)
 }
 export function combine(board,calendar,offer){

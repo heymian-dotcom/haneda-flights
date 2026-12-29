@@ -3,7 +3,7 @@ import {launch,publicContext,operating,reason} from "./find.mjs"
 import {scan,validPairs} from "./scan.mjs"
 import {localDay,plus,sameLeg} from "./segments.ts"
 import {previous,publish,summary} from "./publish.mjs"
-import {plan,summarize} from "./maintenance.mjs"
+import {plan,summarize,eveningHours,eveningPair} from "./maintenance.mjs"
 import {service} from "./service.mjs"
 import {setTimeout as wait} from "node:timers/promises"
 
@@ -17,7 +17,7 @@ if(!dates.length||dates.length>12||new Set(dates).size!==dates.length||!dates.ev
 const ci=process.env.GITHUB_ACTIONS==="true"
 const batches=[]
 for(let i=0;i<dates.length;i+=2)batches.push(dates.slice(i,i+2))
-let browser,halt=false,remote=ci
+let browser,halt=false,remote=ci,evening
 const rows=[],receipts=[]
 const log=(...values)=>console.log(...values,Math.round((Date.now()-began)/1000),"s")
 const open=async()=>browser??=await launch()
@@ -26,7 +26,7 @@ const open=async()=>browser??=await launch()
 // which ticket prices are lowest. No round trip is inferred from this.
 async function discover(){
  const today=localDay(began)
- const offset=1+(Math.floor((began+28800000)/86400000)*23)%90
+ const offset=1+(Math.floor((began+28800000)/86400000)*16)%90
  const date=plus(today,offset)
  const pending=[0,1].filter(i=>!board.calendar.some(x=>x.i===i&&x.date===date&&localDay(x.checked)===today))
  if(!pending.length)return []
@@ -96,13 +96,29 @@ try{
    receipts.push(...outcome.sales)
    if(!halt&&batch!==batches.at(-1))await wait(1800)
  }
+ // One extra public work-friendly date only after all unrestricted
+ // comparisons, with time remaining and no visitor waiting for a slot.
+ // A restricted search can never replace an active all-day observation.
+ if(remote&&!halt&&!requested.length&&receipts.length&&until-Date.now()>360000){
+   const extra=eveningPair(previous(),board.log,dates,began)
+   if(extra)try{
+     log("Checking evening hours",extra)
+     const found=await service([extra],until,{time:eveningHours,waitLimit:0})
+     combine(board,found.calendar)
+     for(const r of found.rows)console.log(...r.date.split("/"),r.op,r.phase,r.quote?.price||"")
+     dates.push(extra)
+     evening=extra
+     rows.push(...found.rows)
+     receipts.push(...found.sales)
+   }catch{log("Additional evening check unavailable")}
+ }
 }finally{await browser?.close().catch(()=>{})}
 const current=receipts.filter(s=>s.ticket.every((l,i)=>{
  const day=board.calendar.find(x=>x.date===l.date&&x.i===i)
  return day?.rows.filter(r=>sameLeg(l,r)).length===1
 }))
 for(const r of rows)if(r.quote&&!current.some(s=>s.observedAt===r.quote.observedAt&&s.ticket.every((l,i)=>sameLeg(l,r.quote.legs[i]))))r.phase="unmatched"
-const report=summarize(board,initial,dates,rows,began)
+const report=summarize(board,initial,dates,rows,began,Date.now(),evening)
 const changed=board.calendar.filter(x=>x.checked>=began)
 if(current.length)summary(publish(current))
 const count=report.results.reduce((n,x)=>n+Object.values(x.status).filter(v=>v==="verified").length,0)

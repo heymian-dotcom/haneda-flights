@@ -337,11 +337,13 @@
     const panel=$("#daily"),log=data.log;
     panel.hidden=!log||!!trip||busy||liveView;
     if(panel.hidden)return;
-    const states=log.results.flatMap(d=>Object.values(d.status));
+    const states=log.results.filter(d=>!d.evening).flatMap(d=>Object.values(d.status));
+    const extra=log.results.find(d=>d.evening);
+    const bonus=extra?Object.values(extra.status).filter(s=>s==="verified").length:0;
     const count=states.filter(s=>s==="verified").length;
     const old=Date.now()-log.finished>18*3600000;
     const title=old?"上次後台查價 ":count?"後台查價 ":"後台嘗試 ";
-    $("#dailyLabel").textContent=title+timeOf(log.finished)+" · "+(count?"核到 "+count+" / "+states.length+" 個價":"未核到新價");
+    $("#dailyLabel").textContent=title+timeOf(log.finished)+" · "+(count?"核到 "+count+" / "+states.length+" 個價":"未核到新價")+(bonus?" · 晚去早返 +"+bonus:"");
     panel.classList.toggle("late",old||!count);
     if(!panel.open)return;
     const days=log.results.map(r=>{
@@ -353,10 +355,10 @@
           status==="skipped"?"今輪未查":live.phases[status]||"未核實";
         return '<li><b>'+opName(op)+'</b><span>'+caption+'</span></li>';
       }).join("");
-      return '<section class="dailyDay"><h3>'+labelDates(r.date)+'</h3><ul>'+lines+'</ul></section>';
+      return '<section class="dailyDay"><h3>'+labelDates(r.date)+(r.evening?" · 晚去早返":"")+'</h3><ul>'+lines+'</ul></section>';
     }).join("");
     const coverage=log.history.filter(x=>Date.now()-x.at<14*day).length;
-    $("#dailyBody").innerHTML='<div class="dailyGrid">'+days+'</div><p>每日約 08:17、14:17、20:17 查價，唔使開住呢頁。最近 14 日後台查過 '+coverage+' 組日期。時間以香港時間顯示，未核到價唔代表冇機位。</p><a href="https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml" target="_blank" rel="noopener noreferrer">查看更新紀錄</a>';
+    $("#dailyBody").innerHTML='<div class="dailyGrid">'+days+'</div>'+(extra?'<p>另查星期四 18:00 或之後由香港出發、星期一 07:30 或之前抵港嘅航班。實際扣假會跟你嘅返工同 WFH 設定計。</p>':"")+'<p>每日約 08:17、14:17、20:17 查價，唔使開住呢頁。最近 14 日後台查過 '+coverage+' 組日期。時間以香港時間顯示，未核到價唔代表冇機位。</p><a href="https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml" target="_blank" rel="noopener noreferrer">查看更新紀錄</a>';
   }
   function serviceInfo(){
     const routes=live.serviceMap(data),section=$("#routeLog");

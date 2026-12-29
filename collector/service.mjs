@@ -7,10 +7,10 @@ import {validPairs} from "./scan.mjs"
 const endpoint="https://haneda-live-fares.naoiyuki.chatgpt.site"
 const origin="https://heymian-dotcom.github.io"
 const identity=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
-const call=async(path,dates)=>{
+const call=async(path,dates,time)=>{
  const response=await fetch(endpoint+path,{
    method:dates?"POST":"GET",headers:{Origin:origin,...dates?{"Content-Type":"text/plain;charset=UTF-8"}:{}},
-   body:dates?JSON.stringify({dates}):undefined,signal:AbortSignal.timeout(12000),
+   body:dates?JSON.stringify({dates,time}):undefined,signal:AbortSignal.timeout(12000),
    cache:"no-store",redirect:"error",credentials:"omit"
  })
  const raw=await response.text()
@@ -20,7 +20,8 @@ const call=async(path,dates)=>{
  return obj
 }
 export async function service(dates,until,options={}){
- if(!validPairs(dates))throw Error("dates")
+ const {time}=options
+ if(!validPairs(dates)||time!==undefined&&(!globalThis.hanedaTimes.valid(time)||dates.length!==1))throw Error("dates")
  const send=options.call||call,pause=options.wait||wait
  let ticket,requested
  const start=Date.now()
@@ -29,18 +30,18 @@ export async function service(dates,until,options={}){
  while(!ticket){
    requested=Date.now()
    if(requested>=until-30000)throw Error("deadline")
-   try{ticket=await send("/search",dates)}
+   try{ticket=await send("/search",dates,time)}
    catch(e){
-     if(!["busy","cooldown"].includes(e.message)||Date.now()-start>=240000)throw e
+     if(!["busy","cooldown"].includes(e.message)||Date.now()-start>=(options.waitLimit??240000))throw e
      await pause(9000)
    }
  }
- if(!identity.test(ticket?.id)||ticket.time!==undefined||!isDeepStrictEqual(ticket.dates,dates)||!["queued","running"].includes(ticket.status))throw Error("invalid")
+ if(!identity.test(ticket?.id)||!isDeepStrictEqual(ticket.time,time)||!isDeepStrictEqual(ticket.dates,dates)||!["queued","running"].includes(ticket.status))throw Error("invalid")
  let poll=ticket,attempts=0,progress=-1
  for(;;){
-   if(poll?.id!==ticket.id||poll.time!==undefined||!isDeepStrictEqual(poll.dates,dates)||!Number.isSafeInteger(poll.updated)||
+   if(poll?.id!==ticket.id||!isDeepStrictEqual(poll.time,time)||!isDeepStrictEqual(poll.dates,dates)||!Number.isSafeInteger(poll.updated)||
       !Number.isSafeInteger(poll.started)||poll.started!==ticket.started)throw Error("invalid")
-   if(poll.status==="done")return checkedResult(poll,dates,requested)
+   if(poll.status==="done")return checkedResult(poll,dates,requested,Date.now(),time)
    if(!["queued","running"].includes(poll.status)||Date.now()-poll.updated>80000||Date.now()-poll.started>800000)throw Error("offline")
    const verified=Array.isArray(poll.rows)?poll.rows.filter(r=>r?.phase==="verified").length:0
    if(verified!==progress){

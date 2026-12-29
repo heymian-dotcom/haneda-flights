@@ -10,7 +10,7 @@ const days=key=>1+(Date.parse(key.slice(11))-Date.parse(key.slice(0,10)))/day
 const valid=(date,when)=>typeof date==="string"&&date.length===21&&date[10]==="/"&&isPair({depart:date.slice(0,10),back:date.slice(11)},localDay(when))
 const check=(condition)=>{if(!condition)throw Error("Invalid background check summary")}
 const ops=["CX","UO","JL","NH"]
-const labels=["verified","timeout","operator","tax","unmatched","expired","incomplete","notListed","challenge","paused","unavailable","skipped"]
+const labels=["verified","timeout","operator","tax","unmatched","expired","incomplete","notListed","challenge","paused","unavailable","skipped","window","time"]
 const fields=(v,list)=>v&&Object.keys(v).sort().join()===list.split(" ").sort().join()
 const time=n=>Number.isSafeInteger(n)&&n>0&&n<=Date.now()+60000
 export function checkLog(x){
@@ -18,7 +18,7 @@ export function checkLog(x){
  check(Array.isArray(x.results)&&x.results.length<=12&&Array.isArray(x.history)&&x.history.length<=140)
  check(Array.isArray(x.routes)&&x.routes.length<=400)
  for(const r of x.results){
-   check(fields(r,"date status")&&valid(r.date,x.began)&&fields(r.status,"CX UO JL NH")&&ops.every(op=>labels.includes(r.status[op])))
+   check((fields(r,"date status")||fields(r,"date status evening")&&r.evening===true)&&valid(r.date,x.began)&&fields(r.status,"CX UO JL NH")&&ops.every(op=>labels.includes(r.status[op])))
  }
  for(const r of x.history){
    check(fields(r,"date at count")&&time(r.at)&&valid(r.date,r.at)&&Number.isInteger(r.count)&&r.count>=0&&r.count<=4)
@@ -35,7 +35,9 @@ export function plan(archive,log,now=Date.now()){
    .sort((a,b)=>a.price-b.price||b.observedAt-a.observedAt)
  const available=[...new Set(previous.map(routeKey))]
  const checked=new Map((log?.history||[]).map(x=>[x.date,x.at]))
- const seed=Math.floor((now+28800000)/day)*3+[0,1,2][Math.max(0,Math.min(2,Math.floor(((now/3600000+8)%24-8)/6)))]
+ const hour=new Date(now+28800000).getUTCHours()
+ const slot=hour<14?0:hour<20?1:2
+ const seed=Math.floor((now+28800000)/day)*3+slot
  const range=(from=1,to=90)=>Array.from({length:to-from+1},(_,i)=>from+i)
  const byDays=(offset,nights)=>plus(today,offset)+"/"+plus(today,offset+nights)
  function rotating(nights,holiday=false){
@@ -55,7 +57,13 @@ export function plan(archive,log,now=Date.now()){
  const tied=[...new Set(previous.filter(q=>q.price===lowest).map(routeKey))]
  const ten=available.filter(d=>days(d)===10)
  add([...tied,...ten,...available,...rotating(9)])
- if(!selected.some(d=>days(d)===10))add([...ten,...rotating(9)])
+ // Revisit an inexpensive ten-day trip, but also make room for a
+ // new ten-day option once the last one has full recent coverage.
+ const full=d=>log?.history.some(r=>r.date===d&&r.count===4&&now-r.at<12*3600000)
+ if(!selected.some(d=>days(d)===10)){
+   const rotate=slot===1&&full(ten[0])
+   add(rotate?rotating(9):[...ten,...rotating(9)])
+ }
  else add([...rotating(4+seed%3),...rotating(9)])
  add([...rotating(14+seed%3,true),...rotating(14+seed%3)])
  // One date pair must keep moving even when the lowest fares are stable.
@@ -68,11 +76,32 @@ export function plan(archive,log,now=Date.now()){
  }
  return selected
 }
-export function summarize(board,initial,dates,rows,began,finished=Date.now()){
+// Public default profile. Thursday after work to Monday before the
+// commute can save a leave day even when a cheaper daytime ticket wins
+// the all-day comparison. No personal schedule is sent to the service.
+export const eveningHours=["18:00-23:59","","","00:00-07:30"]
+export function eveningPair(archive,log,selected,now=Date.now()){
+ const today=localDay(now)
+ const current=archive.filter(q=>q.observedAt<=now&&now-q.observedAt<2*day&&valid(routeKey(q),now))
+ const low=Math.min(...current.map(q=>q.price))
+ const anchor=current.filter(q=>q.price===low).map(q=>q.legs[0].date).sort().at(-1)||today
+ const unavailable=new Set([...selected,...current.map(routeKey)])
+ const checked=new Map((log?.history||[]).map(r=>[r.date,r.at]))
+ const possible=[]
+ for(let i=1;i<=90;i++){
+   const first=plus(today,i)
+   if(new Date(first).getUTCDay()!==4)continue
+   const date=first+"/"+plus(first,4)
+   if(!unavailable.has(date))possible.push(date)
+ }
+ return possible.sort((a,b)=>(checked.get(a)||0)-(checked.get(b)||0)||
+   Number(a.slice(0,10)<=anchor)-Number(b.slice(0,10)<=anchor)||a.localeCompare(b))[0]
+}
+export function summarize(board,initial,dates,rows,began,finished=Date.now(),evening){
  const old=board.log||{}
- const results=dates.map(date=>({date,status:Object.fromEntries(ops.map(op=>{
+ const results=dates.map(date=>({date,...date===evening?{evening:true}:{},status:Object.fromEntries(ops.map(op=>{
    const r=rows.find(x=>x.date===date&&x.op===op)
-   return [op,r&&labels.includes(r.phase)?r.phase:"skipped"]
+   return [op,r&&labels.includes(r.phase)?r.phase:"skipped","window","time"]
  }))}))
  // Only the observation time of an accepted price is shown as a fare
  // timestamp. An unsuccessful attempt belongs in the coverage log only.

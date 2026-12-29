@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {checkBoard,readBoard,combine} from "./board.mjs"
-import {checkLog,plan,summarize} from "./maintenance.mjs"
+import {checkLog,plan,summarize,eveningHours,eveningPair} from "./maintenance.mjs"
 import {evidence,checkedResult} from "./evidence.mjs"
 import {listedOperator,carrierOptions} from "./find.mjs"
 import {service} from "./service.mjs"
@@ -114,4 +114,33 @@ test("An existing scheduled check asks for a live search, rejects replay and nev
  assert.equal(result.sales.length,0)
  await assert.rejects(service(dates,Date.now()+120000,{call:async()=>({...pending,status:"done"})}),/invalid/)
  await assert.rejects(service(["HKG/NRT"],Date.now()+120000,{call}),/dates/)
+})
+test("Try an unpriced Thursday to Monday without touching an active unrestricted date",()=>{
+ const a=[sale(second,1800),sale(first,1800),sale("2027-03-03/2027-03-12",1900)].map(s=>saleQuote(s,now))
+ const base=plan(a,null,now)
+ const next=eveningPair(a,null,base,now)
+ assert.equal(next,"2027-03-11/2027-03-15")
+ assert.notEqual(eveningPair(a,null,[...base,next],now),next)
+ assert.notEqual(eveningPair([...a,saleQuote(sale(next,3600),now)],null,base,now),next)
+ assert.notEqual(eveningPair(a,{history:[{date:next,at:now,count:1}]},base,now),next)
+ const board={calendar:[],offers:[]}
+ const r=summarize(board,[],[...base,next],[{date:next,op:"JL",phase:"window"}],started,now,next)
+ assert.equal(r.results.at(-1).evening,true)
+ assert.equal(r.results.at(-1).status.JL,"window")
+ assert.equal(r.results.filter(x=>x.evening).length,1)
+})
+test("A timed receipt never passes an all-day check, or a different time profile",()=>{
+ const result=report()
+ result.time=eveningHours
+ assert.throws(()=>checkedResult(result,[first],started,now))
+ assert.equal(checkedResult(result,[first],started,now,eveningHours).sales.length,0)
+ const fits=["16:30-18:30","","",""]
+ result.time=fits
+ assert.equal(checkedResult(result,[first],started,now,fits).sales.length,1)
+ assert.throws(()=>checkedResult(result,[first],started,now,eveningHours))
+})
+test("Do not mix operating airlines even if all three sources have the same marketed combination",()=>{
+ const s=sale()
+ for(const pair of [s.market,s.ticket,s.schedule])Object.assign(pair[1],{op:"JL",number:"JL29"})
+ assert.equal(saleQuote(s,now),undefined)
 })
