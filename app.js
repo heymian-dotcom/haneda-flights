@@ -524,10 +524,35 @@
     busy=false;waiting=false;liveView=false;batch=null;failure="";queries=[];
     selected.clear();onlySaved=false;live.remember(null);
   }
+  // A cheaper combination found in a previous "more dates" round can
+  // now lead the first live check. These lookups only read receipts.
+  // They never count as new results or delay a search indefinitely.
+  async function readEarlier(dates,time,obsolete){
+    try{
+      const state=await live.recent(dates,time);
+      if(obsolete()||!state.rows.length)return;
+      refreshOffers(state.rows);render();
+    }catch{/* Offline reads must not prevent a new price check. */}
+  }
+  async function shortlistVisit(time,obsolete){
+    const extra=planVisit(time).filter(d=>!queries.includes(d)).slice(0,2).sort();
+    const groups=extra.length?[queries,extra]:[queries];
+    const receipts=Promise.all(groups.map(dates=>readEarlier(dates,time,obsolete)));
+    let timer;
+    try{
+      await Promise.race([receipts,new Promise(done=>{timer=setTimeout(done,1800);})]);
+    }finally{clearTimeout(timer);}
+    if(obsolete())return;
+    const considered=new Set(groups.flat());
+    const ranked=planVisit(time).filter(d=>considered.has(d)).slice(0,2);
+    if(ranked.length)trip.dates=ranked;
+    trip.matching=false;
+    queries=[...trip.dates].sort();
+    beforeCheck=knownPrices();
+  }
   async function checkNow(resume,autoDates,queued=false){
     if(busy)return;
     const token=++revision,obsolete=()=>token!==revision;
-    const selection=dateSelection();
     queries=resume?.dates||autoDates||eligibleDates().sort();
     const time=trip?.time;
     if(!queries.length||!queries.every(d=>clockRanges.eligible(d,todayHK()))){
@@ -535,23 +560,22 @@
     }
     if(trip?.visit){
       saveVisit(trip.visit);
+      trip.matching=!resume&&!trip.tried.size;
       for(const q of tripPrices)if(queries.includes(pair(q)))trip.confirmed.delete(key(q));
-      for(const d of queries)trip.tried.add(d);
     }
     busy=true;waiting=queued;batch=null;failure="";liveView=true;limitLive=3;
     if(!autoDates&&!resume){beforeCheck=knownPrices();onlySaved=false;selected.clear();}
     initiated=Date.now();
     elapseTimer=setInterval(runClock,1000);
     render();
-    if(trip&&!resume){
-      // Let the last matching receipts appear while the actual search
-      // runs. They are deliberately outside the new batch counters.
-      live.recent(queries,time).then(state=>{
-        if(obsolete()||!state.rows.length)return;
-        refreshOffers(state.rows);render();
-      }).catch(()=>{});
-    }
     try{
+      if(trip?.matching){
+        await shortlistVisit(time,obsolete);
+        if(obsolete())return;
+        render();
+      }else if(trip&&!resume)readEarlier(queries,time,obsolete);
+      if(trip?.visit)for(const d of queries)trip.tried.add(d);
+      const selection=dateSelection();
       if(resume?.rows)accept(resume);
       await live.run(queries,next=>{if(!obsolete())accept(next);},resume,{
         busy:queued,time,obsolete,
@@ -567,7 +591,7 @@
     }finally{
       if(!obsolete()){
         busy=false;waiting=false;clearInterval(elapseTimer);
-        if(trip?.visit)saveVisit(null);
+        if(trip?.visit){trip.matching=false;saveVisit(null);}
         if(!hasLivePrice())liveView=false;
         render();
       }
@@ -788,7 +812,7 @@
     $("#airportLimits").hidden=!time;
     $("#airportLimits").innerHTML=time?boundLabel(time).map(x=>'<span>'+x+'</span>').join(""):"";
     $("#tripHint").textContent=!events.length?"喺日曆揀你要喺東京嘅日子，來回日期交畀我哋配。":
-      dates.length?"先比較 "+pairLabel(dates)+" 嘅來回價":"";
+      dates.length?"暫配 "+pairLabel(dates)+"，會按最近核價調整。":"";
     $("#tripError").hidden=!message;
     $("#tripError").textContent=message;
     const same=trip?.visit&&JSON.stringify(trip.time)===JSON.stringify(time)&&JSON.stringify(trip.visit)===JSON.stringify(visitDraft);
@@ -841,7 +865,7 @@
       const pairs=pairLabel(trip.dates);
       $("#visitCoverage").textContent=boundLabel(trip.time).join(" · ");
       const line=document.createElement("span");
-      line.textContent="今輪來回　"+pairs;
+      line.textContent=trip.matching?"揀緊平又慳假嘅來回日子…":"今輪來回　"+pairs;
       $("#visitCoverage").append(line);
       $("#visitMore").hidden=busy||!planVisit(trip.time).some(d=>!trip.tried.has(d));
     }

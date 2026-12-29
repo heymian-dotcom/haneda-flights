@@ -138,6 +138,29 @@ for(const mobile of [true,false])test("Calendar and time ranges on "+(mobile?"to
   assert.match(await el("#filterForm").innerText(),/必須喺東京/)
   await press(el("#filterTrip"))
   assert.equal(await end.inputValue(),"01:15")
+  // A low previously seen on the second page should move into the
+  // first live request on the next run. A receipt alone is not a
+  // successful new check. The live request is still intercepted.
+  const promoted=more.dates[0],reads=[]
+  await p.route("**/recent",r=>{
+    const {dates,time}=r.request().postDataJSON()
+    reads.push(...dates)
+    const [depart,back]=promoted.split("/")
+    const now=Date.now()
+    const quote={base:230,taxes:970,price:1200,carryOn:0,observedAt:now-2000,legs:[
+      {op:"CX",number:"CX548",date:depart,arrive:depart,dep:"08:55",arr:"13:45"},
+      {op:"CX",number:"CX543",date:back,arrive:back,dep:"10:10",arr:"14:25"}
+    ]}
+    const rows=dates.includes(promoted)?[{date:promoted,op:"CX",started:now-60000,scheduleAt:now-3000,quote,phase:"verified"}]:[]
+    return r.fulfill({headers:{"access-control-allow-origin":"*"},json:{dates,time,rows,online:true}})
+  })
+  const improved=await query("#tripGo")
+  assert.deepEqual(new Set(reads),new Set([...body.dates,...more.dates]))
+  assert.ok(improved.dates.includes(promoted))
+  assert.equal(improved.dates.length,2)
+  assert.deepEqual(improved.time,body.time)
+  assert.match(await el("#runText").innerText(),/未能核實新價/)
+  await press(el("#openTrip"))
   await press(el("#visitHours summary"))
   await press(el("#allDay"))
   assert.equal(await end.inputValue(),"23:59")
