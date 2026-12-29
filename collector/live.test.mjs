@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import {sellerData,sellerRow,saleQuote} from "./browser.ts"
 import {merge} from "./publish.mjs"
 import {confirm} from "./scan.mjs"
+import {choose} from "./find.mjs"
 globalThis.window={}
 await import("../live.js")
 const live=window.liveFares
@@ -65,4 +66,23 @@ test("Only confirmed rows observed in the active search can enter recommendation
  assert.equal(read({...sample,rows:[{...sample.rows[0],scheduleAt:observed-90000000}]}).length,0)
  assert.equal(read({...sample,rows:[{...sample.rows[0],phase:"timeout"}]}).length,0)
  assert.throws(()=>live.parse(sample,["2027-03-03/2027-03-10"]))
+})
+
+test("A late consent prompt requires a fresh hover, and only essential cookies",async()=>{
+ const order=[]
+ let prompt=false
+ const banner={filter(){return this},first(){return this},
+   isVisible:async()=>prompt,click:async()=>{order.push("essentials");prompt=false}}
+ const page={url:()=>"https://www.skyscanner.com.hk/",locator:()=>({innerText:async()=>"Flight results"}),
+   getByText:text=>{assert.equal(text,"Accept essential only");return banner},waitForTimeout:async()=>{}}
+ const row={hover:async()=>{order.push("hover")}}
+ const control={click:async()=>{
+   if(order.length===1){prompt=true;throw Object.assign(new Error("blocked by consent"),{name:"TimeoutError"})}
+   order.push("select")
+ }}
+ await choose(page,control,row)
+ assert.deepEqual(order,["hover","essentials","hover","select"])
+ const denied={...page,locator:()=>({innerText:async()=>"Verify that you are human"})}
+ await assert.rejects(choose(denied,control,row),/challenge/)
+ assert.equal(order.length,4)
 })

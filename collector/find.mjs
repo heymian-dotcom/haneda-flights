@@ -1,11 +1,11 @@
 // Only interact with public flight results and the displayed price summary.
 // An ephemeral browser context is closed after the batch. No passenger or payment step.
 import {existsSync} from "node:fs"
-import {chromium} from "playwright-core"
 import {cards,blocked,calendarDate,compact,itinerary,isPair,makeLeg,sellerData,sellerRow,skyURL,tables,saleQuote} from "./browser.ts"
 import {code} from "./operator.ts"
 import {sameLeg,localDay} from "./segments.ts"
-export function launch(){
+export async function launch(){
+ const {chromium}=await import("playwright-core")
  const executablePath=process.env.CHROMIUM_PATH||["/usr/bin/chromium","/usr/bin/google-chrome"].find(existsSync)
  return chromium.launch({executablePath,headless:true,timeout:25000})
 }
@@ -77,16 +77,19 @@ async function essentialOnly(p){
 }
 // A consent prompt may appear after the results have settled, including
 // when scrolling the airline list. Respect it and only accept essentials.
-async function choose(p,control){
+export async function choose(p,control,row){
  for(let attempt=0;attempt<5;attempt++){
   if(!host(p,"skyscanner.com.hk"))fail("unavailable")
   await visible(p)
-  await essentialOnly(p)
   try{
-    await control.click({timeout:5200})
+    await essentialOnly(p)
+    // "Only" appears on hover. Repeat the hover if the cookie prompt or
+    // a result refresh caused the airline row to lose focus.
+    if(row)await row.hover({timeout:5200})
+    await control.click({timeout:row?6400:15000,noWaitAfter:true})
     return
   }catch(e){
-    if(attempt===4||e?.name!=="TimeoutError")throw e
+    if(attempt>=(row?4:1)||e?.name!=="TimeoutError")throw e
     await p.waitForTimeout(500)
   }
  }
@@ -294,8 +297,8 @@ async function selectCarrier(page,d,op,unfiltered){
  const text=page.getByText(labels[op],{exact:true}).first()
  const parent=text.locator("xpath=ancestor::*[.//button[normalize-space(.)='Only'] or .//a[normalize-space(.)='Only']][1]")
  if(!await parent.count())fail("notListed")
- const only=parent.locator("button,a").filter({hasText:/^\s*Only\s*$/}).first()
- await choose(page,only)
+ const only=parent.getByText("Only",{exact:true}).first()
+ await choose(page,only,parent)
  const start=Date.now()
  let prev=""
  while(Date.now()-start<22000){

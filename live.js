@@ -3,11 +3,11 @@ window.liveFares=(()=>{
   const endpoint="https://haneda-live-fares.naoiyuki.chatgpt.site";
   const operators=["UO","CX","JL","NH"];
   const phases={
-    waiting:"等候查價",search:"搜尋直航",airline:"篩選班次",flights:"核對班號",checkout:"核實連稅價",schedule:"對照班表",
+    waiting:"等候查價",retry:"稍後重試",search:"搜尋直航",airline:"篩選班次",flights:"核對班號",checkout:"核實連稅價",schedule:"對照班表",
     unavailable:"來源未連上",timeout:"查價逾時",incomplete:"資料未齊",operator:"班號未吻合",unmatched:"班表未吻合",
     notListed:"未見直航報價",tax:"稅費未確認",expired:"票價已變",challenge:"網站要求驗證",paused:"暫停查價",verified:"已核價"
   };
-  const ongoing=["waiting","search","airline","flights","checkout","schedule"];
+  const ongoing=["waiting","retry","search","airline","flights","checkout","schedule"];
   const dateOK=d=>typeof d==="string"&&/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
   const pairOK=s=>typeof s==="string"&&s.length===21&&s[10]==="/"&&s.split("/").every(dateOK)&&s.slice(0,10)<s.slice(11);
   const idOK=id=>typeof id==="string"&&/^[0-9a-f-]{36}$/.test(id);

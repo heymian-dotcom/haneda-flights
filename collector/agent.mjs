@@ -6,7 +6,7 @@ import {setTimeout as pause} from "node:timers/promises"
 import {launch} from "./find.mjs"
 import {scan,validPairs} from "./scan.mjs"
 import {readBoard} from "./board.mjs"
-const active=new Set(["waiting","search","airline","flights","checkout","schedule"])
+const active=new Set(["waiting","retry","search","airline","flights","checkout","schedule"])
 export async function serve({open=launch,endpoint,keyFile,record}){
  const base=new URL(endpoint)
  if(base.protocol!=="https:"||base.pathname!=="/"||base.search||base.hash)throw Error("Invalid service")

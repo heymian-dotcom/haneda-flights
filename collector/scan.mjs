@@ -26,6 +26,7 @@ export function confirm(result,calendar,op,now=Date.now()){
 export async function scan(browser,dates,existing,report=()=>{},options={}){
  if(!validPairs(dates))throw Error("Invalid date set")
  const calendar=[...existing],sales=[]
+ const opened=Date.now(),retried=new Set()
  const rows=dates.flatMap(date=>carriers.map(op=>({date,op,phase:"waiting"})))
  const progress=()=>report({rows:structuredClone(rows)})
  let halt=false
@@ -50,7 +51,7 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
   const schedules=(async()=>{await load(0);if(!halt)await load(1)})()
   const line=async()=>{
    while(!halt){
-    const row=group.find(r=>r.phase==="waiting")
+    const row=group.find(r=>r.phase==="waiting")||group.find(r=>r.phase==="retry")
     if(!row)return
     change(row,"search")
     let result
@@ -58,7 +59,12 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
     catch{result={reason:"unavailable"}}
     if(result.reason){
      if(result.reason==="challenge")halt=true
-     change(row,result.reason)
+     // A transient UI timeout can recover in a new tab. Try once, after
+     // the other operators. Never reattempt a challenge or a rejected fare.
+     if(!halt&&result.reason==="timeout"&&!retried.has(row)&&Date.now()-opened<500000&&retried.size<2){
+       retried.add(row)
+       change(row,"retry")
+     }else change(row,result.reason)
     }else{
      change(row,"schedule")
      await schedules
@@ -70,13 +76,13 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
       change(row,"verified")
      }else change(row,"unmatched")
     }
-    if(!halt&&group.some(r=>r.phase==="waiting"))await pause(1300)
+    if(!halt&&group.some(r=>r.phase==="waiting"||r.phase==="retry"))await pause(1600)
    }
   }
   try{await Promise.all([schedules,line(),pause(1500).then(line)])}
   finally{await context.close().catch(()=>{})}
  }
- for(const row of rows)if(row.phase==="waiting")row.phase="paused"
+ for(const row of rows)if(["waiting","retry"].includes(row.phase))row.phase="paused"
  progress()
  return {sales,calendar,rows}
 }

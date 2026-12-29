@@ -570,11 +570,17 @@
       </tbody></table></div>`:'<p class="note">未有符合條件嘅航班，請放寬篩選。</p>';
     sheet("航班比較",`<div class="detailMain">
       ${field("choosePair","比較組合",choice,options)}
+      ${live.pairOK(choice)&&!busy?'<button class="textBtn" id="compareLive">'+icon("refresh",16)+'即時查呢組日期嘅四間票價</button>':""}
       <p class="note">${choice==="manual"?"逐項比較你揀嘅航班。":"每間航司列一組，優先顯示已核對票價。可喺列表加入最多三組自選航班。"}同日、同類來源、同屬新價或舊價先計價差。</p></div>
       ${body}
       <div class="sheetFoot"><button class="plain" id="compWork">返工 / WFH</button><button class="primary" id="done">返回列表</button></div>`,"comparison");
     $('select[name="choosePair"]').onchange=e=>compare(e.target.value);
     $("#done").onclick=()=>dialog.close();
+    if($("#compareLive"))$("#compareLive").onclick=()=>{
+      filters={...filters,op:"",date:choice,out:"",back:""};
+      dialog.close();
+      checkNow();
+    };
     $("#compWork").onclick=()=>showWork();
     dialog.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>details(byId(b.dataset.open),true));
   }
@@ -582,8 +588,8 @@
   dialog.onclose=()=>{
     const box=$("#feedback");
     if(box){box.hidden=true;document.body.append(box);}
-    if(location.protocol!=="file:"&&location.search.includes("flight=")){
-      const url=new URL(location.href);url.searchParams.delete("flight");history.replaceState(null,"",url);
+    if(location.protocol!=="file:"&&/flight=|compare=/.test(location.search)){
+      const url=new URL(location.href);url.searchParams.delete("flight");url.searchParams.delete("compare");history.replaceState(null,"",url);
     }
   };
   function reset(){
@@ -646,8 +652,12 @@
     }else if(dialog.open&&dialog.dataset.mode==="comparison")compare(lastComparison);
     render();
   }
+  const comparison=params.get("compare");
+  if(!params.has("flight")&&dateKeys.includes(comparison)){
+    compare(comparison);
+  }
   const pending=live.restore();
-  if(pending&&!params.has("flight"))checkNow(pending);
+  if(pending&&!params.has("flight")&&!dialog.open)checkNow(pending);
   document.addEventListener("visibilitychange",expire);
   setInterval(expire,15000);
 })();
