@@ -66,7 +66,9 @@ async function search(page,d,returning=false){
   if(before!==value){before=value;stableSince=Date.now();continue}
   if(Date.now()-stableSince>=800)return list
  }
- fail("incomplete")
+ // The deadline elapsed before results settled. Only this transient
+ // condition is retryable. Verification prompts stop the search.
+ fail("timeout")
 }
 async function essentialOnly(p){
  const btn=p.getByText("Accept essential only",{exact:true}).filter({visible:true}).first()
@@ -126,7 +128,7 @@ async function providers(p,d,card,referenceOnly=false){
   if(tea===price&&seen&&Date.now()-seen>=700)return {legs,price}
   if(tea!==price){tea=price;seen=Date.now()}
  }
- fail("incomplete")
+ fail("timeout")
 }
 async function checkout(p,d){
  // The sole external navigation is a “Go to site” link. No purchase controls.
@@ -164,7 +166,7 @@ async function checkout(p,d){
      if(blocked(s))fail("challenge")
    }
  }
- if(!t)fail("incomplete")
+ if(!t)fail("timeout")
  try{
    const start=Date.now()
    let quote,observed
@@ -191,7 +193,7 @@ async function checkout(p,d){
     if(!host(t,"teaflight.com")||!final||final.price!==info.price)fail("expired")
     return final
    }
-   fail("incomplete")
+   fail("timeout")
  }finally{await t.close().catch(()=>{})}
 }
 export async function operating(context,d,i){

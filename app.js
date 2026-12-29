@@ -308,9 +308,9 @@
     // earlier options visible with their real timestamp. Never overwrite a
     // live response with an older price for the same airline and dates.
     const current=liveView?active:recent;
-    // When a search starts keep the displayed recommendations tied to the
-    // dates being checked. A much older unrelated offer must not jump ahead.
-    const sameDates=liveView?eligible.filter(q=>queries.includes(pair(q))):[];
+    // Preserve the opening choices until a real quote arrives. If an
+    // explicit date was selected, keep the list scoped to those dates.
+    const sameDates=liveView&&(!busy||filters.date||filters.out||filters.back)?eligible.filter(q=>queries.includes(pair(q))):[];
     const waitingFor=sameDates.length?sameDates:eligible;
     const checked=waitingFor.filter(fresh);
     const chosen=current.length?current:checked.length?checked:waitingFor;

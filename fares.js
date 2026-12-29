@@ -30,6 +30,31 @@ window.haneda = {
         {
           "op": "UO",
           "number": "UO628",
+          "date": "2027-03-05",
+          "arrive": "2027-03-06",
+          "dep": "19:55",
+          "arr": "00:45"
+        },
+        {
+          "op": "UO",
+          "number": "UO625",
+          "date": "2027-03-09",
+          "arrive": "2027-03-09",
+          "dep": "06:35",
+          "arr": "10:50"
+        }
+      ],
+      "price": 1789,
+      "base": 610,
+      "taxes": 1179,
+      "carryOn": 0,
+      "observedAt": 1798538484899
+    },
+    {
+      "legs": [
+        {
+          "op": "UO",
+          "number": "UO628",
           "date": "2027-03-03",
           "arrive": "2027-03-04",
           "dep": "19:55",
@@ -149,31 +174,6 @@ window.haneda = {
       "taxes": 1176,
       "carryOn": 0,
       "observedAt": 1798510953627
-    },
-    {
-      "legs": [
-        {
-          "op": "UO",
-          "number": "UO628",
-          "date": "2027-03-05",
-          "arrive": "2027-03-06",
-          "dep": "19:55",
-          "arr": "00:45"
-        },
-        {
-          "op": "UO",
-          "number": "UO625",
-          "date": "2027-03-09",
-          "arrive": "2027-03-09",
-          "dep": "06:35",
-          "arr": "10:50"
-        }
-      ],
-      "price": 1962,
-      "base": 782,
-      "taxes": 1180,
-      "carryOn": 0,
-      "observedAt": 1798511427673
     },
     {
       "legs": [
