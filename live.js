@@ -66,10 +66,34 @@ window.liveFares=(()=>{
       if(idOK(data.id)&&data.dates.every(pairOK)&&data.at>Date.now()-840000)return data;
     }catch{}
   }
-  async function run(dates,update,resume=null){
+  // A second visitor can arrive while the single browser is serving
+  // other dates. Wait in this tab only. Never resubmit a completed job.
+  async function openSearch(dates,options){
+    const until=Date.now()+720000;
+    const pause=options.pause||((ms)=>new Promise(done=>setTimeout(done,ms)));
+    let waiting=options.busy;
+    for(;;){
+      if(waiting){
+        if(!options.waiting||Date.now()>=until)throw Error("busy");
+        options.waiting();
+        await pause(9000);
+        if(Date.now()>=until)throw Error("busy");
+        if(options.cancel?.())throw Error("cancelled");
+        const state=await recent(dates);
+        if(state.busy)continue;
+        if(!state.online&&!state.active)throw Error("offline");
+      }
+      try{return await request("/search","POST",JSON.stringify({dates}));}
+      catch(err){
+        if(!options.waiting||!["busy","cooldown"].includes(err.message))throw err;
+        waiting=true;
+      }
+    }
+  }
+  async function run(dates,update,resume=null,options={}){
     if(!dates.length||!dates.every(pairOK))throw Error("dates");
     if(!resume)remember(null);
-    const start=resume||await request("/search","POST",JSON.stringify({dates}));
+    const start=resume||await openSearch(dates,options);
     if(!idOK(start.id))throw Error("invalid");
     const bookmark={id:start.id,dates,at:resume?.at||Date.now()};
     remember(bookmark);
@@ -132,6 +156,14 @@ window.liveFares=(()=>{
     return dates.length>0&&dates.every(date=>operators.every(op=>rows.some(r=>r.op===op&&r.date===date&&
       r.quote&&now-r.quote.observedAt<300000)));
   }
+  // A new search can find a different itinerary for the same airline
+  // and dates. The older flight can still be opened, but its fare must
+  // not compete with the latest supplier result on a subsequent visit.
+  function latest(offers){
+    const times=new Map(),group=q=>q.legs[0].op+"/"+q.legs[0].date+"/"+q.legs[1].date;
+    for(const q of offers)times.set(group(q),Math.max(q.observedAt,times.get(group(q))||0));
+    return offers.filter(q=>q.observedAt===times.get(group(q)));
+  }
   function pick(choices){
     const price=[...choices].sort((a,b)=>a.price-b.price||a.p.leave-b.p.leave||b.days-a.days);
     const leave=[...price].sort((a,b)=>a.p.leave-b.p.leave||a.price-b.price);
@@ -144,6 +176,16 @@ window.liveFares=(()=>{
     if(!first)return result;
     if(price.length===1){push(first,"已核價");return result;}
     push(first,first===leave[0]?"最平兼慳假":"最低價");
+    // Show the useful intermediate choice too. The lowest-leave ticket
+    // may cost thousands more than a flight saving almost as much leave.
+    if(leave[0].p.leave+1<first.p.leave){
+      const saving=q=>first.p.leave-q.p.leave;
+      const cost=q=>(q.price-first.price)/saving(q);
+      const middle=price.filter(q=>saving(q)>0&&q.p.leave>leave[0].p.leave&&
+        q.price<leave[0].price&&q.price<=first.price*1.2&&cost(q)<cost(leave[0]))
+        .sort((a,b)=>cost(a)-cost(b)||saving(b)-saving(a));
+      push(middle[0],"平又慳假");
+    }
     push(leave[0],"最慳假");
     // For flexible dates, look for a meaningfully longer trip for a small
     // fare difference. Otherwise show a day flight or a work-ready return.
@@ -157,5 +199,5 @@ window.liveFares=(()=>{
     for(const q of price)if(!result.some(x=>x.q.days===q.days))push(q,"另一行程");
     return result;
   }
-  return {run,restore,remember,operators,ongoing,phases,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked};
+  return {run,restore,remember,operators,ongoing,phases,latest,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked};
 })();

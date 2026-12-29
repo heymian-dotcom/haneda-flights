@@ -13,31 +13,6 @@ window.haneda = {
         {
           "op": "UO",
           "number": "UO625",
-          "date": "2027-03-07",
-          "arrive": "2027-03-07",
-          "dep": "06:35",
-          "arr": "10:50"
-        }
-      ],
-      "price": 1799,
-      "base": 625,
-      "taxes": 1174,
-      "carryOn": 0,
-      "observedAt": 1798537192071
-    },
-    {
-      "legs": [
-        {
-          "op": "UO",
-          "number": "UO628",
-          "date": "2027-03-03",
-          "arrive": "2027-03-04",
-          "dep": "19:55",
-          "arr": "00:45"
-        },
-        {
-          "op": "UO",
-          "number": "UO625",
           "date": "2027-03-09",
           "arrive": "2027-03-09",
           "dep": "06:35",
@@ -99,6 +74,31 @@ window.haneda = {
       "taxes": 1177,
       "carryOn": "unknown",
       "observedAt": 1798523495926
+    },
+    {
+      "legs": [
+        {
+          "op": "UO",
+          "number": "UO628",
+          "date": "2027-03-03",
+          "arrive": "2027-03-04",
+          "dep": "19:55",
+          "arr": "00:45"
+        },
+        {
+          "op": "UO",
+          "number": "UO625",
+          "date": "2027-03-07",
+          "arrive": "2027-03-07",
+          "dep": "06:35",
+          "arr": "10:50"
+        }
+      ],
+      "price": 1938,
+      "base": 764,
+      "taxes": 1174,
+      "carryOn": 0,
+      "observedAt": 1798537590563
     },
     {
       "legs": [
@@ -230,6 +230,56 @@ window.haneda = {
         {
           "op": "UO",
           "number": "UO622",
+          "date": "2027-03-03",
+          "arrive": "2027-03-03",
+          "dep": "17:55",
+          "arr": "22:45"
+        },
+        {
+          "op": "UO",
+          "number": "UO625",
+          "date": "2027-03-09",
+          "arrive": "2027-03-09",
+          "dep": "06:35",
+          "arr": "10:50"
+        }
+      ],
+      "price": 2014,
+      "base": 840,
+      "taxes": 1174,
+      "carryOn": 0,
+      "observedAt": 1798537997497
+    },
+    {
+      "legs": [
+        {
+          "op": "UO",
+          "number": "UO622",
+          "date": "2027-03-03",
+          "arrive": "2027-03-03",
+          "dep": "17:55",
+          "arr": "22:45"
+        },
+        {
+          "op": "UO",
+          "number": "UO625",
+          "date": "2027-03-07",
+          "arrive": "2027-03-07",
+          "dep": "06:35",
+          "arr": "10:50"
+        }
+      ],
+      "price": 2047,
+      "base": 873,
+      "taxes": 1174,
+      "carryOn": 0,
+      "observedAt": 1798538011964
+    },
+    {
+      "legs": [
+        {
+          "op": "UO",
+          "number": "UO622",
           "date": "2027-01-24",
           "arrive": "2027-01-24",
           "dep": "17:55",
@@ -352,7 +402,7 @@ window.haneda = {
       "base": 3269,
       "taxes": 1178,
       "carryOn": "unknown",
-      "observedAt": 1798537024390,
+      "observedAt": 1798538038003,
       "singleSaver": true,
       "checkedBags": "unknown",
       "bagInfo": [
@@ -414,7 +464,7 @@ window.haneda = {
       "base": 3271,
       "taxes": 1178,
       "carryOn": "unknown",
-      "observedAt": 1798537354784,
+      "observedAt": 1798538065478,
       "singleSaver": true,
       "checkedBags": "unknown",
       "bagInfo": [
@@ -472,7 +522,7 @@ window.haneda = {
       "base": 2295,
       "taxes": 2318,
       "carryOn": "unknown",
-      "observedAt": 1798537497841,
+      "observedAt": 1798538101178,
       "singleSaver": true,
       "checkedBags": "unknown"
     },
@@ -495,11 +545,11 @@ window.haneda = {
           "arr": "05:45"
         }
       ],
-      "price": 4617,
-      "base": 2299,
+      "price": 4613,
+      "base": 2295,
       "taxes": 2318,
       "carryOn": "unknown",
-      "observedAt": 1798536756120,
+      "observedAt": 1798538077133,
       "singleSaver": true,
       "checkedBags": "unknown"
     },
@@ -522,11 +572,11 @@ window.haneda = {
           "arr": "13:50"
         }
       ],
-      "price": 6600,
-      "base": 4608,
-      "taxes": 1992,
+      "price": 6599,
+      "base": 4603,
+      "taxes": 1996,
       "carryOn": "unknown",
-      "observedAt": 1798536753153,
+      "observedAt": 1798538118927,
       "singleSaver": true,
       "checkedBags": "unknown",
       "bagInfo": [
@@ -557,7 +607,7 @@ window.haneda = {
       "base": 4786,
       "taxes": 1992,
       "carryOn": "unknown",
-      "observedAt": 1798537458849,
+      "observedAt": 1798538139309,
       "singleSaver": true,
       "checkedBags": "unknown",
       "bagInfo": [

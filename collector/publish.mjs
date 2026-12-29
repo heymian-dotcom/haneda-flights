@@ -37,6 +37,14 @@ export function publish(sales,now=Date.now(),expired=new Set()){
  return quotes
 }
 
+// Show only the latest checked departure for a carrier and trip on the
+// public board. Keep other dated flights for saved links and history.
+export function latestByCarrier(quotes){
+ const key=q=>q.legs[0].op+"/"+q.legs.map(l=>l.date).join("/")
+ const times=new Map()
+ for(const q of quotes)times.set(key(q),Math.max(q.observedAt,times.get(key(q))||0))
+ return quotes.filter(q=>q.observedAt===times.get(key(q)))
+}
 export function summary(quotes){
  const path=new URL("../README.md",import.meta.url)
  const md=readFileSync(path,"utf8")
@@ -44,7 +52,7 @@ export function summary(quotes){
  if(!md.includes(header)||!md.includes(end))throw Error("Missing public board markers")
  const time=t=>new Date(t+28800000).toISOString().slice(0,16).replace("T"," ")
  const leg=l=>l.number+"　"+l.dep+"–"+l.arr+(l.date===l.arrive?"":" +1")
- const rows=quotes.map(q=>{
+ const rows=latestByCarrier(quotes).map(q=>{
    const [a,b]=q.legs
    return "| ["+a.date+" 至 "+b.date+"]("+compare(a.date,b.date)+") | "+leg(a)+" | "+leg(b)+" | **HK$"+q.price.toLocaleString("en-HK")+"** | "+time(q.observedAt)+" |"
  })

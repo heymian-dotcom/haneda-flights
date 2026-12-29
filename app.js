@@ -26,7 +26,7 @@
     return Math.floor(m/60)+" 小時"+(m%60?" "+m%60+" 分":"");
   };
   const key = q => q.legs.map(l=>l.date+"-"+l.number).join("_");
-  const fresh = q => q.price>0 && Date.now()-q.observedAt < 900000;
+  const fresh = q => !q.previousFlight && q.price>0 && Date.now()-q.observedAt < 900000;
   const names = q => [...new Set(q.legs.map(l=>airline[l.op]||l.op))].join(" / ");
   const numbers = q => q.legs.map(l=>l.number).join("、");
   const search = q => "https://www.skyscanner.com.hk/transport/flights/hkg/hnd/"+
@@ -138,7 +138,11 @@
         if(q.days>=3)map.set(q.id,q);
       }
     }
-    return [...map.values()];
+    const entries=[...map.values()];
+    const sellers=entries.filter(q=>q.type==="seller");
+    const latest=new Set(live.latest(sellers));
+    for(const q of sellers)if(!latest.has(q))q.previousFlight=true;
+    return entries;
   };
   let all=cleanPrices();
   const ops=[...new Set(["UO","CX","JL","NH",...all.map(q=>q.op)])];
@@ -203,7 +207,7 @@
     $("#selection").textContent="已揀 "+selected.size+" / 3 組";
     $("#openCompare").textContent=selected.size===1?"比較同日航班":"比較航班";
   }
-  let initiated=0,booting=false,elapseTimer=0,instant=false;
+  let initiated=0,booting=false,elapseTimer=0,instant=false,waiting=false;
   let batch=null,liveView=false,busy=false,failure="",queries=[],limitLive=3;
   const currentRows=()=>batch?.rows||[];
   const liveKey=q=>currentRows().some(r=>r.quote&&key(r.quote)===q.id&&r.quote.observedAt===q.observedAt);
@@ -217,12 +221,12 @@
     const relax={...filters,source:"any",max:0};
     const within=q=>(!filters.out||q.legs[0].date===filters.out)&&(!filters.back||q.legs[1].date===filters.back);
     const candidates=all.filter(q=>matches(q,relax));
-    const quoted=candidates.filter(q=>q.type==="seller"&&q.price);
+    const quoted=candidates.filter(q=>q.type==="seller"&&q.price&&!q.previousFlight);
     const shortlist=quoted.length?quoted:candidates;
     const sorted=shortlist.filter(q=>q.price).sort((a,b)=>a.price-b.price||a.p.leave-b.p.leave);
     const quick=[...shortlist].sort((a,b)=>a.p.leave-b.p.leave||(a.price??Infinity)-(b.price??Infinity)||Math.abs(a.days-10)-Math.abs(b.days-10));
-    const ready=sorted.length?sorted:all.filter(q=>q.price&&within(q)).sort((a,b)=>a.price-b.price);
-    const featured=live.pick(quoted).map(p=>p.q);
+    const ready=sorted.length||quick.length?sorted:all.filter(q=>q.price&&!q.previousFlight&&within(q)).sort((a,b)=>a.price-b.price);
+    const featured=[...live.pick(quoted.filter(fresh)),...live.pick(quoted)].map(p=>p.q);
     const picks=[...featured,ready[0],quick.find(q=>!ready[0]||pair(q)!==pair(ready[0])),...ready,...quick].filter(Boolean);
     const keys=[...new Set(picks.map(pair))].slice(0,2);
     if(keys.length)return keys;
@@ -254,7 +258,7 @@
       const rows=currentRows().filter(r=>!op||r.op===op);
       const candidates=group.filter(q=>q.price&&q.type==="seller"&&(!op||q.op===op));
       const offers=candidates.filter(q=>matches(q,{...filters,op})).sort((a,b)=>Number(fresh(b))-Number(fresh(a))||a.price-b.price);
-      const best=offers[0];
+      const best=offers.find(q=>!q.previousFlight)||offers[0];
       const pending=rows.find(r=>live.ongoing.includes(r.phase)&&r.phase!=="waiting")||rows.find(r=>r.phase==="waiting");
       let text;
       if(best)text=(fresh(best)?"":"上次 ")+"$"+cash(best.price);
@@ -275,14 +279,14 @@
     fresh(q)?"已核 "+timeOf(q.observedAt):"上次 "+timeOf(q.observedAt);
   function proposal(q,tag,anchor,old=false){
     const [a,b]=q.legs,p=q.p;
-    const when=old?"上次 "+timeOf(q.observedAt):flightStamp(q);
+    const when=old||busy&&!liveKey(q)?"上次 "+timeOf(q.observedAt):flightStamp(q);
     const saving=anchor?.p.leave-p.leave,extra=q.price-anchor?.price;
     let why="";
     if(!old&&anchor&&q!==anchor&&saving>0&&extra>=0){
       why=(extra?"多 $"+cash(extra):"同價")+"，少請 "+saving+" 日假";
-    }else if(!old&&tag==="玩多幾日"&&anchor&&q.days>anchor.days){
+    }else if(!old&&anchor&&q.days>anchor.days&&extra>=0&&q.price<=anchor.price*1.2&&p.returnKind!=="office"){
       why=(extra?"多 $"+cash(extra):"同價")+"，玩多 "+(q.days-anchor.days)+" 日";
-    }else if(!old&&tag==="唔搭紅眼")why="兩程日間起飛";
+    }else if(!old&&tag==="唔搭紅眼")why="兩程即日到埗";
     else if(p.returnKind==="office")why="回程 "+p.officeETA+" 到公司";
     else if(p.wfh)why=p.remote.map(d=>short(d.date)).join("、")+" WFH";
     else why=redText(p);
@@ -297,7 +301,7 @@
   function recommend(){
     const el=$("#proposals");
     $("#spotlight").hidden=onlySaved;
-    const eligible=all.filter(q=>q.type==="seller"&&q.price&&matches(q,filters));
+    const eligible=all.filter(q=>q.type==="seller"&&q.price&&!q.previousFlight&&matches(q,filters));
     const active=eligible.filter(q=>liveKey(q)&&fresh(q));
     const recent=eligible.filter(fresh);
     // Rank only comparable prices. While waiting for the first receipt, keep
@@ -309,7 +313,7 @@
     const past=!current.length&&(busy||!recent.length||liveView||!!failure);
     const title=onlySaved?"收藏航班":filters.op?(opName(filters.op)+"精選"):past?"上次核實嘅選擇":"精選來回";
     $("#pickTitle").textContent=cards.length?title:"精選來回";
-    $("#pickIntro").textContent=(past?"上次連稅價 · 待覆核":busy&&active.length?"今輪連稅價 · 陸續更新":"連稅價 · 已計年假同 WFH");
+    $("#pickIntro").textContent=past?(busy?"上次連稅價 · 覆核中":"上次連稅價 · 待覆核"):busy&&active.length?"今輪連稅價 · 陸續更新":"連稅價 · 已計年假同 WFH";
     let html=cards.map(({q,tag})=>proposal(q,tag==="已核價"&&past?"上次報價":tag,cards[0].q,false)).join("");
     if(current.length&&cards.length<3&&(busy||!liveView)){
       const backup=eligible.filter(q=>!current.includes(q)&&!current.some(r=>r.op===q.op&&pair(r)===pair(q))&&
@@ -317,7 +321,7 @@
       for(const {q} of live.pick(backup).slice(0,3-cards.length))html+=proposal(q,busy&&queries.includes(pair(q))?"待覆核":"上次報價",null,true);
     }
     if(!html){
-      const alternative=filters.max&&all.filter(q=>q.type==="seller"&&q.price>filters.max&&matches(q,{...filters,max:0})).sort((a,b)=>Number(fresh(b))-Number(fresh(a))||a.price-b.price)[0];
+      const alternative=filters.max&&all.filter(q=>q.type==="seller"&&!q.previousFlight&&q.price>filters.max&&matches(q,{...filters,max:0})).sort((a,b)=>Number(fresh(b))-Number(fresh(a))||a.price-b.price)[0];
       if(alternative){
         $("#pickIntro").textContent="暫時超出預算 · 只供參考";
         html=proposal(alternative,"高 $"+cash(alternative.price-filters.max),null,!fresh(alternative));
@@ -347,7 +351,11 @@
     $("#howPicked").textContent=filters.date||filters.out||filters.back?"已選來回日期":"自動揀日子";
     const complete=rows.filter(x=>!live.ongoing.includes(x.phase)).length;
     const got=rows.filter(x=>x.quote&&fresh(x.quote)).length;
-    const label=busy?(rows.length?("正查 "+dates.length+" 組日期 · 已核 "+got+" / "+rows.length+" 個價"):"正連接四間航司嘅報價…"):
+    const currentPhase=["schedule","checkout","flights","airline","search","retry"].find(k=>rows.some(r=>r.phase===k));
+    const stage=live.phases[currentPhase]||"正連接報價";
+    const progressText=got===rows.length&&got?"已核齊 "+got+" 個連稅價":got?("已核 "+got+" / "+rows.length+" 個價 · "+stage):
+      (rows.length?stage+" · 首個新價約需 1–2 分鐘":"正連接四間航司嘅報價…");
+    const label=busy?(waiting?"另一組日期查緊 · 會自動接住查":progressText):
       failure||(!batch?(instant?"五分鐘內已查齊四間。":""):"今輪核到 "+got+" / "+rows.length+" 個連稅價"+(got===0?"，仍顯示上次紀錄。":"。"));
     $("#runStatus").hidden=!label;
     $("#runText").textContent=label;
@@ -402,7 +410,7 @@
     }
   }
   function accept(next){
-    batch=next;
+    waiting=false;batch=next;
     const rows=next.rows.filter(r=>r.quote).map(r=>({...r,started:next.started}));
     if(rows.length){
       live.cache(rows);
@@ -414,22 +422,29 @@
     const messages={dates:"呢組日期暫時未能查價。",busy:"另一組日期查緊，保留上次核價時間。",cooldown:"啱啱查過，請稍等片刻再試。",expired:"查價逾時，未能核實新價。",invalid:"資料未能核實，未有新價。"};
     return messages[e.message]||"暫時連唔到查價服務，未能核實新價。";
   }
-  async function checkNow(resume,autoDates){
+  const dateSelection=()=>[filters.date,filters.out,filters.back].join("|");
+  async function checkNow(resume,autoDates,queued=false){
     if(busy)return;
-    queries=resume?.dates||autoDates||eligibleDates();
-    busy=true;instant=false;batch=null;failure="";liveView=true;limitLive=3;
+    const selection=dateSelection();
+    queries=resume?.dates||autoDates||eligibleDates().sort();
+    busy=true;waiting=queued;instant=false;batch=null;failure="";liveView=true;limitLive=3;
     if(!autoDates&&!resume){onlySaved=false;selected.clear();}
     initiated=Date.now();
     elapseTimer=setInterval(runClock,1000);
     render();
     try{
       if(resume?.rows)accept(resume);
-      await live.run(queries,accept,resume);
+      await live.run(queries,accept,resume,{
+        busy:queued,
+        waiting:()=>{if(!waiting){waiting=true;statusPanel();}},
+        cancel:()=>selection!==dateSelection()||document.hidden||onlySaved
+      });
     }catch(e){
-      failure=failText(e);
+      if(e.message==="cancelled"){if(document.hidden)firstVisit=true;}
+      else failure=failText(e);
       live.remember(null);
     }finally{
-      busy=false;clearInterval(elapseTimer);
+      busy=false;waiting=false;clearInterval(elapseTimer);
       if(!currentRows().some(r=>r.quote&&fresh(r.quote)))liveView=false;
       render();
     }
@@ -437,8 +452,10 @@
   async function startBackground(){
     if(booting||busy||dialog.open||onlySaved)return;
     booting=true;
-    const targets=eligibleDates();
-    const selection=[filters.date,filters.out,filters.back].join("|");
+    // Two people may rank the same dates differently. Keep one request
+    // order across browsers so both see the same running comparison.
+    const targets=eligibleDates().sort();
+    const selection=dateSelection();
     try{
       const state=await live.recent(targets);
       if(busy)return;
@@ -447,18 +464,16 @@
         refreshOffers(state.rows);
         render();
       }
-      if(onlySaved||selection!==[filters.date,filters.out,filters.back].join("|"))return;
+      if(onlySaved||selection!==dateSelection())return;
       if(state.active){await checkNow(state.active,targets);return;}
       if(live.recentlyChecked(state.rows,targets)){
-        instant=true;render();return;
+        instant=Math.min(...state.rows.map(r=>r.quote.observedAt));render();return;
       }
       if(state.online===false){failure=failText(Error("offline"));render();return;}
-      if(state.busy){
-        failure=failText(Error("busy"));render();return;
-      }
+      if(state.busy&&!document.hidden){await checkNow(null,targets,true);return;}
     }catch{/* A missing history endpoint must not prevent a real check. */}
     finally{booting=false;}
-    if(!document.hidden&&!busy&&!onlySaved&&selection===[filters.date,filters.out,filters.back].join("|"))await checkNow(null,targets);
+    if(!document.hidden&&!busy&&!onlySaved&&selection===dateSelection())await checkNow(null,targets);
   }
   let shown=6,tableLimit=4;
   function render(){
@@ -476,7 +491,7 @@
     $("#count").textContent=filtered.length+" 組";
     document.querySelectorAll("[data-sort]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.sort===sort)));
     const priced=filtered.filter(q=>q.price).sort((a,b)=>
-      (sort==="price" ? Number(quality(a)!==0)-Number(quality(b)!==0) : 0)||order(a,b));
+      (sort==="price" ? Number(quality(a)!==0)-Number(quality(b)!==0)||Number(!!a.previousFlight)-Number(!!b.previousFlight) : 0)||order(a,b));
     const unpriced=filtered.filter(q=>!q.price).sort(order);
     const seller=priced.filter(q=>q.type==="seller"),market=priced.length-seller.length;
     const note=[seller.length&&seller.length+" 組售票頁",market&&market+" 組比價網參考",unpriced.length&&unpriced.length+" 組班表"].filter(Boolean).join(" · ");
@@ -674,7 +689,7 @@
       if(manual.length===1&&pair(manual[0])===choice)items.push(manual[0]);
       for(const op of ops){
         if(items.some(q=>q.op===op))continue;
-        const one=pool.filter(q=>q.op===op).sort((a,b)=>quality(a)-quality(b)||order(a,b))[0];
+        const one=pool.filter(q=>q.op===op).sort((a,b)=>quality(a)-quality(b)||Number(!!a.previousFlight)-Number(!!b.previousFlight)||order(a,b))[0];
         if(one)items.push(one);
       }
       items.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity)||a.p.leave-b.p.leave);
@@ -786,6 +801,7 @@
   const ageState=()=>hk(Date.now()).slice(0,10)+all.map(q=>quality(q)+":"+Number(Date.now()-q.observedAt<2*day)).join();
   let state=ageState();
   function expire(){
+    if(instant&&Date.now()-instant>=300000){instant=false;statusPanel();}
     if(state===ageState())return;
     all=cleanPrices();state=ageState();
     if(liveView&&!busy&&!currentRows().some(r=>r.quote&&fresh(r.quote)))liveView=false;

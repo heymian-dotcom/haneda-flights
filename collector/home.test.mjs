@@ -1,5 +1,6 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
+import {latestByCarrier} from "./publish.mjs"
 import {priorities,scan} from "./scan.mjs"
 import {plus,localDay} from "./segments.ts"
 globalThis.window={}
@@ -80,4 +81,48 @@ test("Use the lead airline for each pair first. Do not skip any other airline or
  assert.deepEqual(calls.slice(0,2),[back+"UO",back2+"JL"])
  assert.equal(new Set(calls).size,8)
  assert.equal(calls.length,10)
+})
+test("A changed departure supersedes an older lower quote only on that date and airline",()=>{
+ const old=receipt(pair,"UO",1808).quote,latest=receipt(pair,"UO",2014).quote
+ latest.legs[0].number="UO622"
+ old.legs[0].number="UO628"
+ old.observedAt-=90000
+ const other=receipt(pair2,"UO",1938).quote
+ const cx=receipt(pair,"CX",4447).quote
+ assert.deepEqual(live.latest([latest,old,other,cx]),[latest,other,cx])
+ assert.deepEqual(live.latest([old,latest,other,cx]),[latest,other,cx])
+ assert.deepEqual(latestByCarrier([old,latest,other,cx]),[latest,other,cx])
+ assert.equal(old.price,1808)
+})
+test("A visitor waiting for another date set automatically starts one search once it clears",async()=>{
+ const prev=globalThis.fetch,paths=[],delays=[]
+ let notices=0,checks=0
+ try{
+  globalThis.fetch=async(url,config)=>{
+   const route=new URL(url).pathname
+   paths.push(route)
+   assert.deepEqual(JSON.parse(config.body),{dates:[pair]})
+   if(route==="/recent")return {ok:true,json:async()=>({dates:[pair],rows:[],online:true,busy:++checks===1})}
+   return {ok:true,json:async()=>({id:"e3c8b05b-5c5e-4fd6-92dc-f108974b0c9a",dates:[pair],started:now-60000,updated:now,status:"done",rows:[receipt(pair,"CX")]})}
+  }
+  const state=await live.run([pair],()=>{},null,{busy:true,waiting:()=>notices++,pause:async n=>delays.push(n)})
+  assert.equal(state.rows.filter(r=>r.quote).length,1)
+  assert.deepEqual(paths,["/recent","/recent","/search"])
+  assert.deepEqual(delays,[9000,9000])
+  assert.equal(notices,2)
+  await assert.rejects(live.run([pair],()=>{},null,{busy:true,waiting:()=>{},pause:async()=>{},cancel:()=>true}),/cancelled/)
+  assert.equal(paths.length,3)
+ }finally{globalThis.fetch=prev}
+})
+test("Show a small fare increase that saves substantial leave alongside the two extremes",()=>{
+ const trip=(id,price,leave,days,op)=>({id,price,days,op,p:{leave}})
+ const low=trip("long",2014,5,7,"UO")
+ const short=trip("short",2047,3,5,"UO")
+ const few=trip("few",4613,2,5,"NH")
+ const later=trip("later",4613,3,7,"NH")
+ later.p.returnKind="office"
+ const picks=live.pick([few,later,low,short])
+ assert.deepEqual(picks.map(x=>x.q.id),["long","short","few"])
+ assert.deepEqual(picks.map(x=>x.tag),["最低價","平又慳假","最慳假"])
+ assert.deepEqual(live.pick([short,low]).map(x=>x.tag),["最低價","最慳假"])
 })

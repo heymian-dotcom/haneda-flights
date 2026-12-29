@@ -3,7 +3,7 @@ import {launch} from "./find.mjs"
 import {scan} from "./scan.mjs"
 import {localDay,plus} from "./segments.ts"
 import {isPair} from "./browser.ts"
-import {previous,publish,summary} from "./publish.mjs"
+import {previous,publish,summary,latestByCarrier} from "./publish.mjs"
 import {setTimeout as wait} from "node:timers/promises"
 const today=localDay(Date.now())
 const requested=process.argv.slice(2)
@@ -12,7 +12,7 @@ const byDates=(a,b)=>pair(plus(today,a),plus(today,a+b))
 function candidates(){
  // Revisit the lowest observed offer and roughly ten-day trips. Rotate
  // other dates so a narrow sample is not mistaken for complete coverage.
- const last=previous()
+ const last=latestByCarrier(previous())
  const available=last.map(({legs:[a,b]})=>pair(a.date,b.date)).filter(d=>isPair(d,today))
  const ten=available.find(d=>Math.round((Date.parse(d.back)-Date.parse(d.depart))/86400000)===9)
  const seed=Math.floor(Date.now()/28800000)

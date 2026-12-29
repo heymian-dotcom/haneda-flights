@@ -1,4 +1,4 @@
-import {previous} from "./publish.mjs"
+import {previous,latestByCarrier} from "./publish.mjs"
 import {makeReader,publicContext,operating,reason} from "./find.mjs"
 import {isPair,saleQuote} from "./browser.ts"
 import {localDay,sameLeg} from "./segments.ts"
@@ -29,7 +29,7 @@ export function confirm(result,calendar,op,now=Date.now()){
 export function priorities(dates,archive){
  return dates.map(date=>{
   const price=new Map()
-  for(const q of archive){
+  for(const q of latestByCarrier(archive)){
    if(q.legs.map(l=>l.date).join("/")!==date||q.legs[0].op!==q.legs[1].op)continue
    const op=q.legs[0].op
    if(!price.has(op)||q.price<price.get(op))price.set(op,q.price)

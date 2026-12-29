@@ -2,13 +2,13 @@
 
 **[開啟羽田便 · 睇航班及分享](https://heymian-dotcom.github.io/haneda-flights/)**
 
-首頁會按你儲存嘅返工同 WFH 安排，直接推薦最平、最慳假同其他值得比較嘅行程，列明多畀幾錢可以玩多幾日。想再揀，可以按航空公司、日期、連稅價、年假、紅眼機同抵港返工安排篩選。用「比較」查看同日各航空公司，或者揀最多三組航班逐項比較。售票頁總額、比價網參考同未核價班表分開標示。
+首頁會按你儲存嘅返工同 WFH 安排，直接推薦最平、最慳假同其他值得比較嘅行程，列明多畀幾錢可以玩多幾日或少請幾日假。想再揀，可以按航空公司、日期、連稅價、年假、紅眼機同抵港返工安排篩選。用「比較」查看同日各航空公司，或者揀最多三組航班逐項比較。售票頁總額、比價網參考同未核價班表分開標示。
 
 「返工 / WFH」可改返工、收工時間及交通緩衝。每週最多安排一次 WFH，只限旅程頭尾，同週優先回程。跨夜航班按實際抵港日計。設定同收藏留喺自己瀏覽器，分享連結只帶航班識別同排列次序。
 
 ### 即時查四間
 
-[開啟首頁](https://heymian-dotcom.github.io/haneda-flights/) 會先展示有時間標記嘅核實報價，並喺背景查香港快運、國泰、日本航空、ANA。五分鐘內已查齊就沿用該輪報價。主動按「即時查四間」會再查，已有同一輪查詢時會接住睇進度。新價逐個顯示，保留實際核價時間。指定一對日期就只查該組，未指定時按目前選擇自動揀最多兩組，優先低價同少請假嘅日期。只傳送日期，WFH 同返工條件留喺用戶嘅瀏覽器。
+[開啟首頁](https://heymian-dotcom.github.io/haneda-flights/) 會先展示有時間標記嘅核實報價，並喺背景查香港快運、國泰、日本航空、ANA。五分鐘內已查齊就沿用該輪報價。主動按「即時查四間」會再查，已有同一輪查詢時會接住睇進度。其他日期正在查價時，開住頁面就會自動等候，最多十二分鐘。新價逐個顯示，保留實際核價時間。指定一對日期就只查該組，未指定時按目前選擇自動揀最多兩組，優先低價同少請假嘅日期。只傳送日期，WFH 同返工條件留喺用戶嘅瀏覽器。
 
 每間揀按價格排列嘅首個合資格來回選項，比對展開嘅去回詳情、TeaFlight 售票頁及 24 小時內核過嘅當日營運班表。實際以供應商出票前確認為準。未能確認、驗證失敗或者服務離線時，舊價唔會當今輪報價。下表係發佈時嘅快照。
 
@@ -19,27 +19,25 @@
 
 | 出發及回程日期 | 去程 HKG → HND | 回程 HND → HKG | 來回連稅 | 查價時間（香港） |
 | --- | --- | --- | ---: | --- |
-| [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,799** | 2026-12-29 17:39 |
-| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,808** | 2026-12-29 17:31 |
 | [2027-02-23 至 2027-03-02](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270223/20270302?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO624　23:55–04:45 +1 | UO625　06:35–10:50 | **HK$1,917** | 2026-12-29 11:44 |
 | [2027-02-28 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270228/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO623　23:55–04:15 +1 | **HK$1,928** | 2026-12-29 13:51 |
-| [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO623　23:55–04:15 +1 | **HK$1,940** | 2026-12-29 10:59 |
 | [2027-01-31 至 2027-02-05](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270131/20270205?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO623　23:55–04:15 +1 | **HK$1,944** | 2026-12-29 10:22 |
 | [2027-02-25 至 2027-03-01](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270225/20270301?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,958** | 2026-12-29 17:34 |
 | [2027-03-05 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270305/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,962** | 2026-12-29 10:30 |
-| [2027-02-28 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270228/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$1,978** | 2026-12-29 12:01 |
+| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO622　17:55–22:45 | UO625　06:35–10:50 | **HK$2,014** | 2026-12-29 17:53 |
+| [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO622　17:55–22:45 | UO625　06:35–10:50 | **HK$2,047** | 2026-12-29 17:53 |
 | [2027-01-24 至 2027-02-08](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270124/20270208?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO622　17:55–22:45 | UO625　06:35–10:50 | **HK$2,437** | 2026-12-29 11:07 |
 | [2027-01-16 至 2027-01-20](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270116/20270120?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | UO628　19:55–00:45 +1 | UO625　06:35–10:50 | **HK$2,542** | 2026-12-29 10:23 |
 | [2027-02-25 至 2027-03-01](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270225/20270301?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | JL26　15:35–20:25 | JL29　09:35–13:50 | **HK$4,277** | 2026-12-29 17:35 |
 | [2027-02-28 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270228/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | JL28　00:10–05:00 | JL29　09:35–13:50 | **HK$4,278** | 2026-12-29 13:45 |
-| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | CX542　16:30–21:15 | CX543　10:10–14:25 | **HK$4,447** | 2026-12-29 17:37 |
+| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | CX542　16:30–21:15 | CX543　10:10–14:25 | **HK$4,447** | 2026-12-29 17:53 |
 | [2027-02-25 至 2027-03-01](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270225/20270301?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | CX542　16:30–21:15 | CX543　10:10–14:25 | **HK$4,449** | 2026-12-29 17:34 |
-| [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | CX542　16:30–21:15 | CX543　10:10–14:25 | **HK$4,449** | 2026-12-29 17:42 |
+| [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | CX542　16:30–21:15 | CX543　10:10–14:25 | **HK$4,449** | 2026-12-29 17:54 |
 | [2027-02-25 至 2027-03-01](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270225/20270301?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | NH814　00:15–05:00 | NH859　08:50–12:55 | **HK$4,606** | 2026-12-29 17:35 |
-| [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | NH814　00:15–05:00 | NH859　08:50–12:55 | **HK$4,613** | 2026-12-29 17:44 |
-| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | NH814　00:15–05:00 | NH813　01:45–05:45 | **HK$4,617** | 2026-12-29 17:32 |
-| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | JL26　15:35–20:25 | JL29　09:35–13:50 | **HK$6,600** | 2026-12-29 17:32 |
-| [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | JL26　15:35–20:25 | JL29　09:35–13:50 | **HK$6,778** | 2026-12-29 17:44 |
+| [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | NH814　00:15–05:00 | NH859　08:50–12:55 | **HK$4,613** | 2026-12-29 17:55 |
+| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | NH814　00:15–05:00 | NH813　01:45–05:45 | **HK$4,613** | 2026-12-29 17:54 |
+| [2027-03-03 至 2027-03-09](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270309?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | JL26　15:35–20:25 | JL29　09:35–13:50 | **HK$6,599** | 2026-12-29 17:55 |
+| [2027-03-03 至 2027-03-07](https://www.skyscanner.com.hk/transport/flights/hkg/hnd/20270303/20270307?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1) | JL26　15:35–20:25 | JL29　09:35–13:50 | **HK$6,778** | 2026-12-29 17:55 |
 <!-- end board -->
 
 為一位成人比較香港（HKG）及東京羽田（HND）之間的直航經濟艙來回票。介面以香港時間標示查價時間，航班起降時間則為當地時間，跨日到埗顯示 +1。
@@ -67,4 +65,4 @@
 
 GitHub Pages 提供公開介面。即時查價服務使用獨立佇列及隔離嘅瀏覽器工作程序，同一時間處理一輪，同組查詢共用進度。工作程序只接受指定航線、符合日期限制嘅任務。瀏覽器服務休眠或外部網站驗證時，無法保證查價成功。一般要幾分鐘。工作程序會按每組日期已知低價先查最有機會慳錢嘅班次，再查其餘航司。首頁將 15 分鐘前嘅總額標成上次報價，瀏覽器及查價服務只會讀取 48 小時內嘅歷史連稅價。唔會自動落單或輸入旅客資料。若無有效報價，可另睇上次結果。
 
-推薦按實際連稅價及請假日數排序。最低價相同時揀較少假，最慳假相同時揀較低價，再提供其他航司作比較。未核實全部供應商、官網或全部日期，唔保證全市場最低。
+推薦按實際連稅價及請假日數排序。最低價相同時揀較少假，最慳假相同時揀較低價。如果有平過最慳假方案、比最低價貴唔超過兩成，而且每慳一日假嘅額外票價更低嘅選擇，亦會優先顯示。同一航司同一對日期查到新班號時，舊班嘅上次報價會保留喺紀錄，唔再用嚟排首頁推介。未核實全部供應商、官網或全部日期，唔保證全市場最低。
