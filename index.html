@@ -12,13 +12,14 @@
 <meta property="og:image" content="https://heymian-dotcom.github.io/haneda-flights/fuji.webp">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="preconnect" href="https://haneda-live-fares.naoiyuki.chatgpt.site" crossorigin>
-<link rel="stylesheet" href="./style.css?v=17">
-<script defer src="./fares.js?v=17"></script>
-<script defer src="./schedule.js?v=17"></script>
-<script defer src="./planner.js?v=17"></script>
-<script defer src="./times.js?v=17"></script>
-<script defer src="./live.js?v=17"></script>
-<script defer src="./app.js?v=17"></script>
+<link rel="stylesheet" href="./style.css?v=18">
+<script defer src="./fares.js?v=18"></script>
+<script defer src="./schedule.js?v=18"></script>
+<script defer src="./planner.js?v=18"></script>
+<script defer src="./times.js?v=18"></script>
+<script defer src="./calendar.js?v=18"></script>
+<script defer src="./live.js?v=18"></script>
+<script defer src="./app.js?v=18"></script>
 </head>
 <body>
 <header><div class="wide nav">
@@ -40,32 +41,55 @@
  </div>
  <section aria-labelledby="pickTitle" id="spotlight">
   <div class="pitch">
-    <div><h2 id="pickTitle">精選來回</h2><p id="pickIntro">已計稅費同年假</p></div>
-    <div class="pitchActions">
-     <button class="secondary" id="openTrip" aria-controls="tripForm" aria-expanded="false">
-      <svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
-      <span>自訂日期同時間</span>
-     </button>
-     <button class="primary" id="refresh">即時查四間</button>
-    </div>
+    <div><h2 id="pickTitle">低價推介</h2><p id="pickIntro">已計稅費同年假</p></div>
+    <button class="primary" id="refresh">即時查四間</button>
   </div>
-  <form id="tripForm" hidden>
-    <div class="tripDates">
-      <label for="departDay"><span><b>去程日期</b> 香港出發</span>
-       <input type="date" id="departDay" name="depart" required></label>
-      <label for="returnDay"><span><b>回程日期</b> 羽田出發</span>
-       <input type="date" id="returnDay" name="back" required></label>
+  <div id="tripSelection" hidden></div>
+  <div id="runStatus" hidden>
+    <div class="runLine"><p id="runText" role="status" aria-live="polite"></p><span id="elapsed"></span></div>
+    <div id="meter"><i id="barFill"></i></div>
+  </div>
+  <div id="proposals"></div>
+  <div id="runMore" hidden>
+    <details id="runTable" hidden></details>
+    <button class="textBtn" id="history" hidden>睇過往報價</button>
+  </div>
+  <div class="tripTools">
+    <details id="daily" hidden>
+     <summary><span id="dailyLabel"></span></summary>
+     <div id="dailyBody"></div>
+    </details>
+    <button id="openTrip" aria-controls="tripForm" aria-expanded="false">
+     <svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
+     <span>自訂日期同時間</span>
+    </button>
+  </div>
+  <form id="tripForm" aria-label="自訂日期同時間" hidden>
+    <input type="hidden" id="departDay" name="depart">
+    <input type="hidden" id="returnDay" name="back">
+    <div id="datePicker" role="group" aria-label="來回日期" aria-describedby="rangeHelp">
+     <div class="rangeSummary">
+      <div><span>香港出發</span><strong id="goLabel"></strong></div>
+      <svg width="40" height="22" viewBox="0 0 40 22" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" aria-hidden="true"><path d="M2 11h35m-6-6 6 6-6 6"/></svg>
+      <div><span>羽田回程</span><strong id="backLabel"></strong></div>
+     </div>
+     <div class="rangeGuide"><span id="rangeHelp" aria-live="polite"></span><button type="button" id="clearRange">重選</button></div>
+     <div class="monthPages">
+      <button type="button" id="prevMonth" aria-label="上一個月"></button>
+      <div id="months"></div>
+      <button type="button" id="nextMonth" aria-label="下一個月"></button>
+     </div>
     </div>
     <p id="tripHint"></p>
     <details id="clockControl">
-     <summary>去回程時間 <small id="clockHint">全日</small></summary>
+     <summary>去回程時間 <small id="clockHint">全日</small><small class="clockTip">機場當地時間</small></summary>
      <div class="timePresets">
       <button type="button" class="secondary" id="afterWork">18:00 後出發</button>
       <button type="button" class="secondary" id="beforeWork">07:30 前抵港</button>
       <button type="button" class="plain" id="resetTimes">清除時段</button>
      </div>
      <div class="timeSets" id="timeSets"></div>
-     <p>按機場當地時間，留空即不限。時段包括頭尾兩個時間。揀 22:00 至 06:00 可睇深夜同清晨機。</p>
+     <p>拉時間軸揀時段，或撳時間直接輸入。跨午夜可揀 22:00 至 06:00。</p>
     </details>
     <p class="notice" id="tripError" role="alert" hidden></p>
     <div class="tripActions">
@@ -73,25 +97,8 @@
      <button type="submit" class="primary" id="tripGo">即時查四間</button>
     </div>
   </form>
-  <div id="tripSelection" hidden></div>
-  <div id="runStatus" hidden>
-    <div class="runLine"><p id="runText" role="status" aria-live="polite"></p><span id="elapsed"></span></div>
-    <div id="meter"><i id="barFill"></i></div>
-  </div>
-  <div id="proposals"></div>
-  <details id="daily" hidden>
-   <summary><span id="dailyLabel"></span></summary>
-   <div id="dailyBody"></div>
-  </details>
-  <div id="runMore" hidden>
-    <details id="runTable" hidden></details>
-    <button class="textBtn" id="history" hidden>睇過往報價</button>
-  </div>
  </section>
  <section aria-labelledby="title" id="browse">
-  <div class="liveTools">
-    <button id="chooseDates" aria-label="揀去程同回程日期"><span id="howPicked">自動揀日子</span><span id="routeDates"></span></button>
-  </div>
   <div class="toolbar">
    <h2 id="title">推薦航班</h2>
    <div class="tools">

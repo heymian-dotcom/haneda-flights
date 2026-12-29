@@ -487,15 +487,10 @@ dialog.comparison{width:min(930px,calc(100% - 32px))}
 }
 
 /* Start a new public fare check. Work rules stay in this browser. */
-.liveTools{display:flex;align-items:center;justify-content:space-between;background:#fff;padding:.9rem 1.45rem;border:1px solid var(--rule);border-radius:0 0 19px 19px;gap:.8rem}
 .hero{border-bottom-left-radius:0;border-bottom-right-radius:0}
 #refresh{min-height:48px;min-width:185px;background:#ac342e;color:white;font-size:1rem;font-weight:680}
 #refresh:hover{background:#972b25}
 #refresh:disabled{opacity:.85}
-#chooseDates{position:relative;align-items:flex-start;justify-content:center;flex-direction:column;gap:.14rem;white-space:normal;text-align:left;line-height:1.5;padding-right:1.48rem}
-#chooseDates:after{content:"";border-right:1.8px solid #586878;border-bottom:1.8px solid #586878;width:7px;height:7px;transform:rotate(45deg);position:absolute;right:3px;top:45%}
-#howPicked{color:var(--soft);font-size:.875rem;font-weight:540}
-#routeDates{font-size:1.025rem;letter-spacing:.01em}
 #runStatus{padding:.7rem 1.1rem;background:#ecf2f4;border-radius:14px;margin-top:.8rem;color:#233f4b;font-size:.9375rem}
 .runLine,.checkRow,#explain{display:flex;justify-content:space-between;align-items:center;gap:.65rem}
 .runLine p{line-height:1.6}
@@ -515,9 +510,7 @@ dialog.comparison{width:min(930px,calc(100% - 32px))}
 #tickets .badge{white-space:nowrap}
 .loader{width:18px;height:18px;display:inline-block;border-radius:50%;border:2px solid #ffffff70;border-top-color:white;animation:rotate .85s linear infinite}
 @media(max-width:700px){
- .liveTools{padding:.76rem 1rem;gap:.6rem}
  #refresh{min-width:134px;font-size:.94rem;padding-inline:1rem}
- #routeDates{font-size:.925rem}
  #airlines{gap:.38rem}
  #airlines button{font-size:.9rem;min-height:60px;padding:.45rem .2rem}
  #airlines button small{font-size:.82rem}
@@ -526,11 +519,6 @@ dialog.comparison{width:min(930px,calc(100% - 32px))}
  .runLine p,.checkRow,.runLine .textBtn{font-size:.875rem}
 }
 @media(max-width:520px){
- #chooseDates{padding-right:.95rem}
- #chooseDates:after{right:0;width:6px;height:6px}
- #routeDates{font-size:.87rem}
- #howPicked{font-size:.8rem}
- .liveTools{padding:.69rem .9rem;gap:.4rem}
  #refresh{min-width:112px;min-height:44px;font-size:.9rem;gap:.35rem;padding-inline:.7rem}
  #refresh svg{width:16px}
  #airlines{gap:.25rem}
@@ -607,9 +595,6 @@ main.wide{padding-top:1.1rem}
 #browse{margin-top:1.45rem;padding-top:1.05rem;border-top:1px solid #dbe2e7;display:flex;flex-direction:column;min-width:0}
 #browse .toolbar{order:-1;margin:0 0 .15rem;gap:.55rem}
 #browse #title{font-size:1.27rem}
-#browse .liveTools{background:none;border:0;padding:0;margin-bottom:.22rem}
-#chooseDates{flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:.6rem;row-gap:1px;color:var(--soft);max-width:100%}
-#routeDates{font-size:.9rem;font-weight:590}
 #airlines button{width:100%}
 @media(max-width:975px) and (min-width:761px){
  .wide{width:calc(100% - 40px)}
@@ -663,7 +648,6 @@ main.wide{padding-top:1.1rem}
  .hero .herocopy p{font-size:.82rem}
  #refresh{min-width:112px}
  #refresh svg{display:block}
- #chooseDates{column-gap:.48rem}
  #browse .toolbar{flex-wrap:wrap}
  #browse #title{font-size:1.12rem}
  .dealTop{column-gap:.43rem}
@@ -684,35 +668,94 @@ main.wide{padding-top:1.1rem}
  #airlines button{font-size:.83rem}
 }
 @media(prefers-reduced-motion:reduce){.loader,#refresh .loader{animation:none}#barFill{transition:none}}
-/* Choose a trip without losing the automatic recommendations. */
-.pitchActions,.tripActions,.timePresets,#tripSelection{display:flex;align-items:center;gap:.65rem}
-.pitchActions button,.tripActions button{min-height:44px}
-.pitchActions .secondary{white-space:nowrap;padding:.55rem 1rem;background:#fff}
-#openTrip[aria-expanded=true]{border-color:#82aaa2;background:#f0f8f5}
-#tripForm{background:#fff;border:1px solid var(--rule);border-radius:18px;padding:1.15rem 1.28rem 1rem;margin:0 0 1rem;box-shadow:0 3px 12px #162e4505}
+/* Keep the first price and route visible before any date controls. */
+.deal:first-child:not(.earlier) .dealPrice{font-size:2.12rem;letter-spacing:-.035em}
+.dealDates{font-size:1.17rem;letter-spacing:0}
+@media(min-width:976px){.dealCore{min-height:2.55rem}}
+.tripTools,.tripActions,.timePresets,#tripSelection{display:flex;align-items:center;gap:.65rem}
+.tripTools{margin-top:.35rem;flex-wrap:wrap;gap:0 1.2rem}
+#daily[open]{flex-basis:100%}
+#openTrip{margin-left:auto;min-height:44px;font-weight:600;gap:.5rem;color:#3d566b;scroll-margin-top:.6rem;padding:0 .3rem}
+#openTrip:after{content:"";width:.43rem;height:.43rem;border-right:1.7px solid;border-bottom:1.7px solid;transform:rotate(45deg);margin:-.24rem .25rem 0 .3rem}
+#openTrip[aria-expanded=true]:after{transform:rotate(225deg);margin-top:.26rem}
+#openTrip:hover,#openTrip[aria-expanded=true]{color:var(--red)}
+#tripForm{background:#fff;border:1px solid var(--rule);border-radius:18px;padding:1.3rem 1.6rem;margin:.42rem 0 1rem;box-shadow:0 3px 12px #162e4505}
 #tripForm p{font-size:.9rem;line-height:1.58;color:var(--soft);margin:.6rem 0 0}
-.tripDates,.timeSets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6rem}
-.tripDates label{min-width:0;display:block;color:var(--soft);font-size:.89rem;line-height:1.65}
-.tripDates label b{font-size:1rem;color:var(--ink);font-weight:680;margin-right:.26rem}
-#tripForm input{display:block;width:100%;min-width:0;max-width:100%;font-family:inherit;box-sizing:border-box;background-color:#fafcfc;border:1px solid #c4d2d9;border-radius:9px;font-size:1rem;font-variant-numeric:tabular-nums;font-weight:580;line-height:1.4;min-height:46px;color:var(--ink);padding:.42rem .72rem;margin-top:.25rem;cursor:pointer}
-#tripForm input::-webkit-date-and-time-value{text-align:left}
-#tripForm input:focus{background:#fff;border-color:#216f64}
 #tripForm .notice{color:#a53330}
-#clockControl{margin-top:.85rem;border-bottom:1px solid var(--rule)}
-#clockControl summary{padding:.6rem 0;min-height:46px}
-#clockHint{white-space:normal;line-height:1.55}
+#tripForm button:disabled{cursor:default}
+#datePicker{--band:#fce7e2;--pin:#af352e;--diameter:2.4rem;--gap:2.55rem;min-width:0}
+.rangeSummary{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:1rem;align-items:center;background:#f4f7f9;border-radius:12px;text-align:center;padding:.72rem 0}
+.rangeSummary span,.rangeSummary strong{display:block}
+.rangeSummary span{font-size:.85rem;color:var(--soft)}
+.rangeSummary strong{font-size:1.12rem;font-weight:700}
+.rangeSummary svg{color:var(--pin)}
+.waiting .rangeSummary>div:last-child strong{color:var(--pin)}
+.rangeGuide{display:flex;align-items:center;justify-content:space-between;gap:.45rem;color:var(--soft);font-size:.89rem;line-height:1.42;min-height:44px;margin:.15rem 0}
+#clearRange{font-size:inherit;color:var(--red);min-width:42px;justify-content:flex-end}
+.monthPages{position:relative}
+#months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#prevMonth,#nextMonth{position:absolute;z-index:1;top:0;min-width:42px;min-height:42px;border-radius:50%;color:var(--ink)}
+#prevMonth{left:0}
+#nextMonth{right:0}
+#prevMonth:after,#nextMonth:after{content:"";width:.55rem;height:.55rem;border-top:2px solid;border-right:2px solid;transform:rotate(45deg);margin-right:.23rem}
+#prevMonth:after{transform:rotate(-135deg);margin-right:0;margin-left:.23rem}
+#prevMonth:disabled,#nextMonth:disabled{color:#98a8b7}
+.month h3{display:flex;align-items:center;justify-content:center;min-height:42px;line-height:1.35;font-size:1.075rem}
+.month+.month{position:relative}
+.month+.month:before{content:"";position:absolute;top:.75rem;bottom:.3rem;left:calc(var(--gap) / -2);border-left:1px solid var(--rule)}
+.weekdays,.dates{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.weekdays{margin:.33rem 0 .4rem;font-size:.83rem;font-weight:510;color:var(--soft)}
+.weekdays span:first-child,.weekdays span:last-child{color:#98463b}
+.dates{touch-action:none}
+.day{min-width:0;min-height:44px;position:relative;isolation:isolate;touch-action:none;transition:none;font-size:.98rem;font-weight:540;line-height:1;-webkit-tap-highlight-color:transparent}
+.day span{display:grid;place-items:center;width:var(--diameter);max-width:100%;height:var(--diameter);border-radius:50%;pointer-events:none}
+.day.adjacent:not(.inRange):not(.firstDay){color:var(--muted);font-size:.885rem}
+.day[aria-disabled=true]:not(.inRange):not(.firstDay){color:#acb5bd;cursor:default}
+.day.inRange{color:#73251e;font-weight:640}
+.day.inRange:before{content:"";position:absolute;background:var(--band);inset:0;top:50%;height:var(--diameter);transform:translateY(-50%);z-index:-1}
+.day.firstDay:before{left:50%}
+.day.lastDay:before{right:50%}
+.day.firstDay span,.day.lastDay span{background:var(--pin);color:white;font-weight:740}
+.day:focus-visible{outline-offset:-1px;border-radius:6px;z-index:1}
+.dragging .day,.dragging .day[aria-disabled=true]{cursor:grabbing}
+#tripHint{text-align:center}
+@media(hover:hover){
+ #prevMonth:enabled:hover,#nextMonth:enabled:hover{background:#f2f5f7}
+ #months:not(.dragging) .day[aria-disabled=false]:hover span{box-shadow:inset 0 0 0 1.5px var(--pin)}
+}
+#clockControl{margin-top:.86rem;border-bottom:1px solid var(--rule)}
+#clockControl summary{padding:.66rem 0;min-height:48px}
+#clockHint{white-space:normal;line-height:1.5}
+#clockControl[open] #clockHint,#clockControl:not([open]) .clockTip{display:none}
 .timePresets{flex-wrap:wrap;gap:.48rem;margin:.14rem 0 .95rem}
-.timePresets button{font-size:.88rem;padding:.35rem .76rem;min-height:38px;border-radius:9px}
+.timePresets button{font-size:.88rem;padding:.35rem .76rem;min-height:40px;border-radius:9px}
 .timePresets button[aria-pressed=true]{color:#125948;background:#e3f4ed;border-color:#9ec5b6}
+.timeSets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2.4rem}
 .timeSets fieldset{min-width:0;margin:0;padding:0;border:0}
-.timeSets legend{font-size:.98rem;margin-bottom:.2rem;font-weight:690}
-.clockRow{display:grid;grid-template-columns:2.2em minmax(0,1fr) 1em minmax(0,1fr);align-items:center;gap:.58rem;font-size:.93rem;color:#425b6a;margin-top:.27rem}
-#tripForm .clockRow input{min-height:42px}
+.timeSets legend{font-size:1rem;margin-bottom:.24rem;font-weight:690;padding:0}
+.clockRow{display:grid;grid-template-columns:auto minmax(0,1fr) 1em minmax(0,1fr);align-items:center;gap:.1rem .65rem;font-size:.92rem;color:#425b6a;margin-top:.46rem}
+.clockRow input{display:block;width:100%;min-width:0;max-width:100%;font-family:inherit;background:#fafcfc;border:1px solid #c4d2d9;border-radius:9px;font-size:1rem;font-variant-numeric:tabular-nums;font-weight:560;line-height:1.4;min-height:42px;color:var(--ink);padding:.36rem .6rem;cursor:pointer}
+.clockFace{min-width:0;position:relative}
+.clockFace span{position:absolute;inset:1px;border-radius:8px;background:#fafcfc;pointer-events:none;display:grid;place-items:center;font-size:1rem;font-weight:600;color:var(--ink)}
+.clockFace span.unlimited{font-weight:480;color:#627284}
+.clockFace input:focus+span,.clockFace input:invalid+span{display:none}
+.clockRow input::-webkit-date-and-time-value{text-align:center}
+.clockRow input:focus{background:#fff;border-color:#216f64}
+.timeRail{--line:#d9e2e7;--mark:#af352e;grid-column:1/-1;position:relative;margin:.08rem .7rem 1.05rem;height:40px;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.timeRail:before{content:"";position:absolute;inset:0 -.7rem}
+.railMarks{position:absolute;top:calc(50% + 12px);left:-.45rem;right:-.45rem;display:flex;justify-content:space-between;color:#607589;font-size:.75rem;font-weight:480;pointer-events:none}
+.timeRail i,.timeRail b{position:absolute;top:50%;pointer-events:none}
+.timeRail i{left:0;right:0;height:5px;transform:translateY(-50%);border-radius:4px;background:linear-gradient(to right,var(--line) var(--from),var(--mark) var(--from) var(--to),var(--line) var(--to))}
+.timeRail.overnight i{background:linear-gradient(to right,var(--mark) var(--to),var(--line) var(--to) var(--from),var(--mark) var(--from))}
+.timeRail.allDay{--mark:#637c8d}
+.timeRail b{left:var(--from);width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #15384620;border:2px solid var(--mark);transform:translate(-50%,-50%)}
+.timeRail b:last-of-type{left:var(--to)}
 .tripActions{justify-content:space-between;margin-top:.78rem}
+.tripActions button{min-height:44px}
 #tripGo{min-width:142px}
 #tripSelection{justify-content:space-between;gap:1rem;margin:.14rem 0 .7rem;color:var(--soft);font-size:.9rem;line-height:1.5}
 #tripSelection button{white-space:nowrap;font-size:.91rem}
-#daily{border:0;margin:.3rem 0 0;padding:0}
+#daily{border:0;margin:0;padding:0}
 #daily summary{min-height:40px;padding:.38rem 0;justify-content:flex-start;gap:.45rem;line-height:1.4;color:#486458;font-size:.88rem;font-weight:565}
 #daily summary:before{content:"";width:7px;height:7px;background:#26926d;border-radius:50%;flex:none}
 #daily.late summary:before{background:#b0762b}
@@ -732,41 +775,51 @@ main.wide{padding-top:1.1rem}
 .flightRow span{text-align:right}
 .flightRow small{display:block;font-size:.8rem;color:var(--soft)}
 .flightRow em{font-style:normal;font-size:.78rem;background:#e1f2ea;color:#176346;border-radius:.36rem;padding:.11rem .28rem;margin-left:.32rem}
+@media(min-width:761px) and (max-width:975px){
+ .deal:first-child:not(.earlier) .dealPrice{font-size:1.78rem}
+ .dealDates{font-size:1.07rem}
+}
 @media(max-width:760px){
- .pitch{flex-wrap:wrap;row-gap:.55rem}
- .pitchActions,.pitchActions:has(#refresh[hidden]){width:100%;gap:.58rem}
- .pitchActions .secondary,.pitchActions #refresh{min-width:0;flex:1;white-space:nowrap;padding:.42rem .4rem;font-size:.92rem}
- #tripForm{padding:.88rem .9rem .82rem;border-radius:14px}
- .tripDates{gap:.66rem}
- .tripDates label{font-size:.82rem}
- .tripDates label b{display:block;font-size:.96rem;line-height:1.38}
- #tripForm input{padding:.4rem .5rem}
- #tripForm p{font-size:.875rem}
+ .pitch{gap:.42rem}
+ #tripForm{padding:.9rem;border-radius:15px}
+ #tripForm p{font-size:.86rem}
+ #months,.timeSets,.serviceCols,.dailyGrid{grid-template-columns:minmax(0,1fr);gap:1rem}
+ .rangeSummary{gap:.3rem;padding:.6rem .24rem}
+ .rangeSummary svg{width:27px}
+ .rangeSummary strong{font-size:1rem}
+ .rangeGuide{font-size:.85rem}
  .tripActions button{font-size:.92rem;padding:.4rem .45rem}
- .timeSets,.serviceCols,.dailyGrid{grid-template-columns:minmax(0,1fr);gap:1rem}
  .timePresets button{font-size:.82rem;padding:.28rem .5rem}
  .timePresets{gap:.4rem}
- .clockRow{gap:.38rem}
- #clockControl summary{align-items:flex-start;flex-flow:column;position:relative;gap:.22rem;padding-right:22px}
+ .clockRow{column-gap:.38rem}
+ .clockRow input{padding:.36rem .25rem}
+ #clockControl summary{position:relative;flex-wrap:wrap;gap:.22rem .75rem;padding-right:23px}
  #clockControl summary:after{position:absolute;right:3px;top:45%}
  #daily summary{font-size:.85rem}
  #tripSelection{gap:.5rem}
 }
+@media(max-width:520px){
+ #openTrip{width:100%;border:1px solid var(--rule);background:#fff;border-radius:11px;margin-top:.26rem}
+ #openTrip[aria-expanded=true]{border-color:#ead0c9}
+ .tripTools{margin-top:.17rem}
+}
 @media(max-width:385px){
- .pitchActions .secondary,.pitchActions #refresh{font-size:.875rem;padding:.4rem .2rem;gap:.3rem}
- .pitchActions svg{width:16px}
  #tripForm{padding:.78rem .68rem .66rem}
- .tripDates{gap:.54rem}
- #tripForm input{padding:.36rem .25rem}
+ .rangeSummary strong{font-size:.92rem}
+ .rangeGuide{font-size:.815rem}
  #tripGo{min-width:112px;padding:.4rem .6rem}
  .timePresets #resetTimes{padding-left:0}
  .flightRow{font-size:.82rem}
-}
-@media(max-width:380px){
- .tripDates{grid-template-columns:minmax(0,1fr);gap:.5rem}
- .tripDates label{display:grid;align-items:center;grid-template-columns:minmax(72px,.82fr) minmax(148px,1.6fr);gap:.45rem}
- #tripForm input[type=date]{padding-left:.52rem}
  .clockRow{grid-template-columns:minmax(0,1fr) 1.2rem minmax(0,1fr);gap:.12rem .27rem}
  .clockRow>span:first-child{grid-column:1/-1;font-size:.86rem;line-height:1.45}
  .clockRow>span:nth-child(3){text-align:center}
+}
+@media(max-width:361px){
+ #datePicker{--diameter:2.14rem}
+ .day{font-size:.92rem;min-height:40px}
+ .rangeSummary svg{width:18px}
+ .rangeSummary strong{font-size:.85rem}
+ .rangeSummary span{font-size:.8rem}
+ .deal:first-child:not(.earlier) .dealPrice{font-size:1.82rem}
+ .dealDates{font-size:1.06rem}
 }
