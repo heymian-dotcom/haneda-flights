@@ -19,11 +19,11 @@ window.haneda = {
           "arr": "10:50"
         }
       ],
-      "price": 1778,
-      "base": 1766,
+      "price": 1807,
+      "base": 1795,
       "taxes": 12,
       "carryOn": "unknown",
-      "observedAt": 1798524451315
+      "observedAt": 1798524639065
     },
     {
       "legs": [
@@ -300,7 +300,7 @@ window.haneda = {
       "base": 3268,
       "taxes": 1177,
       "carryOn": "unknown",
-      "observedAt": 1798523886522,
+      "observedAt": 1798524637457,
       "singleSaver": true,
       "checkedBags": "unknown",
       "bagInfo": [
@@ -327,11 +327,11 @@ window.haneda = {
           "arr": "05:45"
         }
       ],
-      "price": 4717,
-      "base": 2398,
+      "price": 4617,
+      "base": 2298,
       "taxes": 2319,
       "carryOn": "unknown",
-      "observedAt": 1798524544194,
+      "observedAt": 1798524707438,
       "singleSaver": true,
       "checkedBags": "unknown"
     },
@@ -358,7 +358,7 @@ window.haneda = {
       "base": 4607,
       "taxes": 1993,
       "carryOn": "unknown",
-      "observedAt": 1798524516612,
+      "observedAt": 1798524704364,
       "singleSaver": true,
       "checkedBags": "unknown",
       "bagInfo": [
