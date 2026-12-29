@@ -26,15 +26,31 @@ export function confirm(result,calendar,op,now=Date.now()){
 }
 // Prior receipts decide which carrier gets checked first, never the answer.
 // Give each proposed trip a browser lane so both lead fares can arrive early.
-export function priorities(dates,archive){
+export function priorities(dates,archive,time){
+ const latest=latestByCarrier(archive)
+ const now=Date.now()
  return dates.map(date=>{
-  const price=new Map()
-  for(const q of latestByCarrier(archive)){
-   if(q.legs.map(l=>l.date).join("/")!==date||q.legs[0].op!==q.legs[1].op)continue
+  const target=date.split("/").map(s=>Date.parse(s))
+  const price=new Map(),nearby=new Map()
+  for(const q of latest){
+   if(q.legs[0].op!==q.legs[1].op||!(q.price>0)||q.observedAt>now||now-q.observedAt>=172800000)continue
    const op=q.legs[0].op
-   if(!price.has(op)||q.price<price.get(op))price.set(op,q.price)
+   if(q.legs.map(l=>l.date).join("/")===date){
+    if(globalThis.hanedaTimes.matches(q.legs,time)&&(!price.has(op)||q.price<price.get(op)))price.set(op,q.price)
+   }else if(q.legs.every((l,i)=>Math.abs(Date.parse(l.date)-target[i])<=7*86400000)){
+    // New pairs often have no receipts at all. Use nearby verified
+    // prices only to choose a queue order. Never quote another date.
+    if(!nearby.has(op))nearby.set(op,[])
+    nearby.get(op).push(q.price)
+   }
   }
-  return [...carriers].sort((a,b)=>(price.get(a)??Infinity)-(price.get(b)??Infinity))
+  const typical=new Map()
+  for(const [op,prices] of nearby){
+   prices.sort((a,b)=>a-b)
+   typical.set(op,prices[Math.floor(prices.length/2)])
+  }
+  const rank=op=>price.get(op)??typical.get(op)??Infinity
+  return [...carriers].sort((a,b)=>Number(price.has(b))-Number(price.has(a))||rank(a)-rank(b))
     .map(op=>({date,op,phase:"waiting"}))
  })
 }
@@ -54,7 +70,7 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
  if(!globalThis.hanedaTimes.validSearch(time,dates))throw Error("Invalid clock ranges")
  const calendar=[...existing],sales=[]
  const opened=Date.now(),retried=new Set()
- const groups=priorities(dates,options.archive??previous()),rows=groups.flat()
+ const groups=priorities(dates,options.archive??previous(),time),rows=groups.flat()
  const progress=()=>report({rows:structuredClone(rows)})
  let halt=false
  const change=(row,phase)=>{

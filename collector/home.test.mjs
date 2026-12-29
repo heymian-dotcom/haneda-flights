@@ -66,6 +66,20 @@ test("A manual refresh still requires a new request after an automatic cache hit
   assert.deepEqual(calls,[["/recent",{dates:[pair]}],["/search",{dates:[pair]}]])
  }finally{globalThis.fetch=prev}
 })
+test("A new pair starts with nearby verified fares only for queue order, never as a result",()=>{
+ const archive=[receipt(pair,"UO",2100).quote,receipt(pair,"CX",4100).quote,
+   receipt(pair,"NH",4450).quote,receipt(plus(out,-10)+"/"+back,"JL",1200).quote]
+ const next=priorities([pair2],archive)[0]
+ assert.deepEqual(next.map(r=>r.op),["UO","CX","NH","JL"])
+ assert.ok(next.every(r=>r.date===pair2&&r.phase==="waiting"&&!r.quote))
+ archive.push(receipt(pair2,"NH",3470).quote)
+ assert.equal(priorities([pair2],archive)[0][0].op,"NH")
+ archive.push(receipt(pair2,"JL",1350).quote)
+ archive.at(-1).observedAt-=172800000
+ assert.equal(priorities([pair2],archive)[0][0].op,"NH")
+ const event={arriveBy:out+"T19:00",leaveFrom:back+"T21:00",clocks:["","","",""]}
+ assert.equal(priorities([pair2],archive,event)[0][0].op,"UO")
+})
 test("Use the lead airline for each pair first. Do not skip any other airline or loop after timeouts",async()=>{
  const archive=[receipt(pair,"UO").quote,receipt(pair2,"JL").quote,receipt(pair,"JL",3450).quote]
  const order=priorities([pair,pair2],archive)
