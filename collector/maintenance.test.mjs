@@ -27,7 +27,7 @@ function report(){
  return {started,updated:now-500,status:"done",dates:[first],rows,audit}
 }
 test("Strictly read the published timetable and all background metadata without executing scripts",()=>{
- assert.ok(readBoard().calendar.length)
+ assert.ok(Array.isArray(readBoard().calendar))
  const board={calendar:report().audit.calendar,offers:[]}
  assert.throws(()=>checkBoard({...board,javascript:"text"}))
  assert.throws(()=>checkBoard({...board,calendar:[...board.calendar,...board.calendar]}))

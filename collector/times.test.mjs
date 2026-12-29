@@ -129,3 +129,38 @@ test("Rule out a departure only with that operator's recent dated timetable",asy
  assert.equal(result.rows.find(r=>r.op==="UO").phase,"window")
  assert.equal(result.sales.length,0)
 })
+test("Resuming a phone tab reads only newer complete publications and never starts a search",async()=>{
+ const {readFileSync}=await import("node:fs")
+ const file=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8")
+ const files={"./schedule.js":file("schedule.js"),"./fares.js":file("fares.js")}
+ const snapshot=JSON.parse(files["./schedule.js"].slice("window.flightBoard = ".length,-2))
+ const before=globalThis.fetch,calls=[]
+ try{
+   globalThis.fetch=async(path,init)=>{
+     calls.push([path,init.cache])
+     return {ok:true,text:async()=>files[path]}
+   }
+   const check=await live.publishedAfter(0)
+   assert.equal(check.board.log.finished,snapshot.log.finished)
+   assert.deepEqual(calls,[["./schedule.js","no-store"],["./fares.js","no-store"]])
+   calls.length=0
+   assert.equal(await live.publishedAfter(snapshot.log.finished),undefined)
+   assert.equal(calls.length,1)
+   const copy=structuredClone(snapshot)
+   if(!copy.calendar.length)copy.calendar=[{i:0,date:depart,checked:now-1000,rows:[record().rows[0].quote.legs[0]]}]
+   copy.calendar[0].rows[0].number="CX5628"
+   files["./schedule.js"]="window.flightBoard = "+JSON.stringify(copy)+";\n"
+   assert.equal(await live.publishedAfter(0),undefined)
+   files["./schedule.js"]=file("schedule.js")
+   files["./fares.js"]='window.haneda = {"quotes":[],"holidays":[]};\n'
+   if(snapshot.log.results.some(r=>Object.values(r.status).includes("verified")))assert.equal(await live.publishedAfter(0),undefined)
+   files["./schedule.js"]="not a board"
+   await assert.rejects(live.publishedAfter(0),/invalid/)
+ }finally{globalThis.fetch=before}
+})
+test("Do not import a known marketed number into phone history",()=>{
+ const q=record().rows[0].quote
+ q.legs[0].op=q.legs[1].op="CX"
+ q.legs[0].number="CX5628";q.legs[1].number="CX5629"
+ assert.equal(live.validate(q,"CX",dates[0],now-200000),undefined)
+})

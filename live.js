@@ -11,6 +11,7 @@ window.liveFares=(()=>{
   const dateOK=d=>typeof d==="string"&&/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
   const pairOK=s=>typeof s==="string"&&s.length===21&&s[10]==="/"&&s.split("/").every(dateOK)&&s.slice(0,10)<s.slice(11);
   const idOK=id=>typeof id==="string"&&/^[0-9a-f-]{36}$/.test(id);
+  const marketingNumbers=new Set(["CX5622","CX5624","CX5628","CX6320","CX6329","JL7030","JL7032","CX5623","CX5625","CX5629","CX6321","CX6325","JL7031","JL7039"]);
   const min=t=>60*Number(t.slice(0,2))+Number(t.slice(3));
   const total=v=>Number.isFinite(v)&&v>0&&v<200000&&Math.round(100*v)/100===v;
   function validate(q,op,date,start){
@@ -22,7 +23,7 @@ window.liveFares=(()=>{
     if(q.bagInfo&&(!Array.isArray(q.bagInfo)||q.bagInfo.length!==2||q.bagInfo.some(x=>typeof x!=="string"||!/^(?:[1-9]×[1-9][0-9]?|\?)\/(?:[1-9]×[1-9][0-9]?|\?)$/.test(x))))return;
     const legs=[];
     for(const [i,l] of q.legs.entries()){
-      if(!l||l.op!==op||typeof l.number!=="string"||l.number.slice(0,2)!==op||!/^..[1-9]\d{0,3}$/.test(l.number)||
+      if(!l||l.op!==op||marketingNumbers.has(l.number)||typeof l.number!=="string"||l.number.slice(0,2)!==op||!/^..[1-9]\d{0,3}$/.test(l.number)||
         l.date!==date.split("/")[i]||!dateOK(l.arrive)||![l.dep,l.arr].every(t=>typeof t==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)))return;
       const extra=Number(l.arr<l.dep);
       const minutes=min(l.arr)-min(l.dep)+(i?60:-60)+1440*extra;
@@ -209,6 +210,50 @@ window.liveFares=(()=>{
     }
     return [...route.values()].sort((a,b)=>a.i-b.i||Number(b.added)-Number(a.added)||a.dep.localeCompare(b.dep));
   }
+  // A phone can restore an old tab instead of doing a new navigation.
+  // Read the public data files as JSON only. Keep the old display until
+  // the calendar and all current receipts belong to one complete publish.
+  async function publishedAfter(finished){
+    async function read(path,prefix){
+      const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
+      try{
+        const response=await fetch(path,{cache:"no-store",redirect:"error",credentials:"omit",signal:controller.signal});
+        if(!response.ok)throw Error("offline");
+        const raw=await response.text();
+        if(raw.length>2000000||!raw.startsWith(prefix)||!raw.endsWith(";\n"))throw Error("invalid");
+        return JSON.parse(raw.slice(prefix.length,-2));
+      }finally{clearTimeout(timeout);}
+    }
+    const board=await read("./schedule.js","window.flightBoard = ");
+    const log=board?.log,now=Date.now();
+    if(!Number.isSafeInteger(log?.finished)||log.finished<=finished||log.finished>now+30000)return;
+    if(!Number.isSafeInteger(log.began)||log.began>log.finished||log.began<log.finished-3600000||
+      !Array.isArray(log.results)||!log.results.every(r=>pairOK(r?.date)&&operators.every(op=>
+        Object.hasOwn(phases,r.status?.[op])||r.status?.[op]==="skipped"))||
+      !Array.isArray(log.routes)||!log.routes.every(r=>typeof r?.number==="string"&&/^[A-Z0-9]{2}[1-9]\d{0,3}$/.test(r.number))||
+      !Array.isArray(log.history)||!log.history.every(r=>pairOK(r?.date))||
+      !Array.isArray(board.calendar)||board.calendar.length>260||!Array.isArray(board.offers))return;
+    const legOK=l=>l&&!marketingNumbers.has(l.number)&&typeof l.op==="string"&&/^[A-Z0-9]{2}$/.test(l.op)&&typeof l.number==="string"&&l.number.startsWith(l.op)&&
+      /^[A-Z0-9]{2}[1-9]\d{0,3}$/.test(l.number)&&dateOK(l.date)&&dateOK(l.arrive)&&
+      [l.dep,l.arr].every(t=>typeof t==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t));
+    if(!board.calendar.every(d=>[0,1].includes(d?.i)&&dateOK(d.date)&&Number.isSafeInteger(d.checked)&&
+        d.checked<=now+30000&&Array.isArray(d.rows)&&d.rows.length<=40&&d.rows.every(l=>legOK(l)&&l.date===d.date)))return;
+    if(!board.offers.every(q=>Array.isArray(q?.legs)&&q.legs.length===2&&q.legs.every(legOK)&&
+        total(q.price)&&Number.isSafeInteger(q.observedAt)))return;
+    const data=await read("./fares.js","window.haneda = ");
+    if(!Array.isArray(data?.quotes)||!Array.isArray(data.holidays)||!data.holidays.every(dateOK))return;
+    const quotes=data.quotes.map(q=>q?.legs?.length===2&&Array.isArray(q.legs)&&q.legs.every(legOK)&&
+      validate(q,q.legs[0].op,q.legs.map(l=>l.date).join("/"),0));
+    if(quotes.some(q=>!q))return;
+    for(const r of log.results)for(const op of operators){
+      if(r.status[op]!=="verified")continue;
+      const match=quotes.some(q=>q.observedAt>=log.began-720000&&q.observedAt<=log.finished+10000&&q.legs[0].op===op&&
+        q.legs.map(l=>l.date).join("/")===r.date&&q.legs.every((l,i)=>board.calendar.some(d=>d.i===i&&d.date===l.date&&
+        d.rows.some(s=>s.number===l.number&&s.dep===l.dep&&s.arr===l.arr&&s.arrive===l.arrive))));
+      if(!match)return;
+    }
+    return {board,quotes,holidays:data.holidays};
+  }
   function pick(choices){
     const price=[...choices].sort((a,b)=>a.price-b.price||a.p.leave-b.p.leave||b.days-a.days);
     const leave=[...price].sort((a,b)=>a.p.leave-b.p.leave||a.price-b.price);
@@ -248,5 +293,5 @@ window.liveFares=(()=>{
     for(const q of price)if(!result.some(x=>x.q.days===q.days))push(q,"另一行程");
     return result;
   }
-  return {run,restore,remember,operators,ongoing,phases,latest,onBoard,serviceMap,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked};
+  return {run,restore,remember,operators,ongoing,phases,latest,onBoard,serviceMap,publishedAfter,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked};
 })();
