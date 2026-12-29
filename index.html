@@ -11,12 +11,12 @@
 <meta property="og:description" content="兩程直航、排除聯營。一眼比較連稅來回價、起降時間同班號。">
 <meta property="og:image" content="https://heymian-dotcom.github.io/haneda-flights/fuji.webp">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-<link rel="stylesheet" href="./style.css?v=5">
-<script defer src="./fares.js?v=6"></script>
-<script defer src="./schedule.js?v=5"></script>
-<script defer src="./planner.js?v=5"></script>
-<script defer src="./live.js?v=5"></script>
-<script defer src="./app.js?v=5"></script>
+<link rel="stylesheet" href="./style.css?v=7">
+<script defer src="./fares.js?v=7"></script>
+<script defer src="./schedule.js?v=7"></script>
+<script defer src="./planner.js?v=7"></script>
+<script defer src="./live.js?v=7"></script>
+<script defer src="./app.js?v=7"></script>
 </head>
 <body>
 <header><div class="wide nav">
@@ -33,18 +33,27 @@
   <div class="herocopy">
    <div class="eyebrow"><span class="stamp"></span>HKG &nbsp; / &nbsp; HND</div>
    <h1>香港 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-label="來回"><path d="M2 7h19l-4-4M22 17H3l4 4"/></svg> 東京羽田</h1>
-   <p>直航來回 <i></i> 1 位成人 <i></i> 經濟艙</p>
+   <p>直航來回連稅 <i></i> 1 位成人 <i></i> 經濟艙</p>
   </div>
  </div>
- <section aria-labelledby="title">
-  <div class="liveTools">
-    <button id="chooseDates" aria-label="揀去程同回程日期"><span id="howPicked">自動揀日子</span><span id="routeDates"></span></button>
+ <section aria-labelledby="pickTitle" id="spotlight">
+  <div class="pitch">
+    <div><h2 id="pickTitle">精選來回</h2><p id="pickIntro">已計稅費同年假</p></div>
     <button class="primary" id="refresh">即時查四間</button>
   </div>
   <div id="runStatus" hidden>
-    <div class="runLine"><p id="runText" role="status" aria-live="polite"></p><button class="textBtn" id="history">睇過往報價</button></div>
+    <div class="runLine"><p id="runText" role="status" aria-live="polite"></p><span id="elapsed"></span></div>
     <div id="meter"><i id="barFill"></i></div>
+  </div>
+  <div id="proposals"></div>
+  <div id="runMore" hidden>
     <details id="runTable" hidden></details>
+    <button class="textBtn" id="history" hidden>睇過往報價</button>
+  </div>
+ </section>
+ <section aria-labelledby="title" id="browse">
+  <div class="liveTools">
+    <button id="chooseDates" aria-label="揀去程同回程日期"><span id="howPicked">自動揀日子</span><span id="routeDates"></span></button>
   </div>
   <div class="toolbar">
    <h2 id="title">推薦航班</h2>
@@ -72,8 +81,8 @@
  <details class="scope">
   <summary>票價、班號同工作日點計？</summary>
   <p>「售票頁」代表 Skyscanner 直航結果同 TeaFlight Saver 售票頁相符嘅來回票。每次按最低價排序，核對票價及稅費，並用 FlightConnections 當日嘅<a href="https://www.flightconnections.com/flights-from-hkg-to-hnd" target="_blank" rel="noopener noreferrer">去程</a>及<a href="https://www.flightconnections.com/flights-from-hnd-to-hkg" target="_blank" rel="noopener noreferrer">回程班表</a>對照營運航司、班號同時間。排除聯營、分開出票及轉機。</p><p>「比價網」指 Skyscanner 顯示嘅來回連稅參考價，未經售票頁覆核。「班表」只供比較已查日子嘅營運班次，未確認可合併出票、售價或餘位。</p>
-  <p>查價時間以香港時間計。15 分鐘後標為上次報價，48 小時後退出推薦。每日約 08:17、14:17 同 20:17 嘗試更新，實際以每張票嘅查價時間為準。撳「即時查四間」會用瀏覽器逐間查快運、國泰、日航同 ANA。冇指定日期時，按目前行程揀最多兩組日子，各查每間航司按價排序嘅第一個合資格選項。只推薦今輪對到售票頁、稅費同兩程班表嘅選擇。查價需要幾分鐘，瀏覽器服務休眠或遇到驗證時可能無法完成。未覆蓋所有日期或航空公司官網，實際售價及餘位以訂票前確認為準。</p>
-  <p>起降時間均為當地時間，+1 即翌日。行程由出發計至實際抵港日，首尾都計。工作日按香港星期一至五扣除<a href="https://www.gov.hk/tc/about/abouthk/holiday/" target="_blank" rel="noopener noreferrer">公眾假期</a>，實際請假日數按你嘅返工同 WFH 設定計算。紅眼指跨午夜抵達，或當地 06:00 前起飛。收藏、比較清單同返工設定只留喺呢部裝置。即時查價只提交所選來回日期。</p>
+  <p>查價時間以香港時間計。15 分鐘後標為上次報價，48 小時後退出推薦。每日約 08:17、14:17 同 20:17 嘗試更新，實際以每張票嘅查價時間為準。開啟首頁會先顯示最近核過嘅連稅價，再自動查快運、國泰、日航同 ANA。五分鐘內已查齊就直接顯示，每組都保留核價時間。撳「即時查四間」會另查一輪，同組查詢進行中就會共用進度。冇指定日期時，按目前行程揀最多兩組日子，各查每間航司按價排序嘅第一個合資格選項。只推薦對到售票頁、稅費同兩程班表嘅選擇。更新期間，上次報價同新報價會分開標示。查價需要幾分鐘，瀏覽器服務休眠或遇到驗證時可能無法完成。未覆蓋所有日期或航空公司官網，實際售價及餘位以訂票前確認為準。</p>
+  <p>起降時間均為當地時間，+1 即翌日。行程由出發計至實際抵港日，首尾都計。工作日按香港星期一至五扣除<a href="https://www.gov.hk/tc/about/abouthk/holiday/" target="_blank" rel="noopener noreferrer">公眾假期</a>，實際請假日數按你嘅返工同 WFH 設定計算。紅眼指跨午夜抵達，或當地 06:00 前起飛。收藏、比較清單同返工設定只留喺呢部裝置。查價只提交來回日期。呢部機同伺服器會保留同日航班嘅最近報價，最多 48 小時。</p>
  </details>
 </main>
 <dialog class="sheet" id="dialog" aria-labelledby="dialogTitle"></dialog>

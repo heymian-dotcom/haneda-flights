@@ -7,7 +7,7 @@ import {sameLeg,localDay} from "./segments.ts"
 export async function launch(){
  const {chromium}=await import("playwright-core")
  const executablePath=process.env.CHROMIUM_PATH||["/usr/bin/chromium","/usr/bin/google-chrome"].find(existsSync)
- return chromium.launch({executablePath,headless:true,timeout:25000})
+ return chromium.launch({executablePath,headless:true,args:["--blink-settings=imagesEnabled=false"],timeout:25000})
 }
 class Missing extends Error {constructor(reason){super(reason);this.reason=reason}}
 const fail=(reason="incomplete")=>{throw new Missing(reason)}
@@ -37,12 +37,12 @@ async function open(p,url,h){
  fail("unavailable")
 }
 // A settled result is the first source of dates, not of sale totals.
-async function search(page,d){
- await open(page,skyURL(d),"skyscanner.com.hk")
+async function search(page,d,returning=false){
+ if(!returning)await open(page,skyURL(d),"skyscanner.com.hk")
  const start=Date.now()
- let sorted=false,consented=false,before=""
- while(Date.now()-start<55000){
-  await page.waitForTimeout(1050)
+ let sorted=false,consented=false,before="",stableSince=0
+ while(Date.now()-start<(returning?7800:55000)){
+  await page.waitForTimeout(450)
   const s=await visible(page)
   if(!host(page,"skyscanner.com.hk"))fail("unavailable")
   if(!consented){
@@ -59,10 +59,12 @@ async function search(page,d){
    if(await cheapest.isVisible()){await cheapest.click({timeout:4500});sorted=true;continue}
   }
   const list=cards(s,d)
-  if(!list.length)continue
+  if(!list.length){before="";continue}
   const value=JSON.stringify(list.slice(0,3))
-  if(before===value&&Date.now()-start>10500)return list
-  before=value
+  // Require the fully loaded cheapest list to stay consistent. Avoid a
+  // fixed wait on top of provider loading and never accept a "from" tile.
+  if(before!==value){before=value;stableSince=Date.now();continue}
+  if(Date.now()-stableSince>=800)return list
  }
  fail("incomplete")
 }
@@ -95,11 +97,13 @@ export async function choose(p,control,row){
  }
 }
 async function providers(p,d,card,referenceOnly=false){
- await choose(p,p.getByLabel("Select Flight Option "+card.index,{exact:true}).first())
+ const name="Select Flight Option "+card.index
+ const option=p.locator('button[aria-label="'+name+'"]:visible').first()
+ await choose(p,await option.isVisible()?option:p.getByLabel(name,{exact:true}).first())
  const start=Date.now()
- let seen,tea
+ let seen=0,tea
  while(Date.now()-start<32000){
-  await p.waitForTimeout(1000)
+  await p.waitForTimeout(430)
   const s=await visible(p)
   if(await essentialOnly(p))continue
   if(s.includes("Skyscanner never takes a cut")){
@@ -119,8 +123,8 @@ async function providers(p,d,card,referenceOnly=false){
   }
   const price=sellerRow(s)
   if(!price){if(Date.now()-start>13500)fail("incomplete");continue}
-  if(tea===price&&seen&&Date.now()-start>6100)return {legs,price}
-  tea=price;seen=true
+  if(tea===price&&seen&&Date.now()-seen>=700)return {legs,price}
+  if(tea!==price){tea=price;seen=Date.now()}
  }
  fail("incomplete")
 }
@@ -152,7 +156,7 @@ async function checkout(p,d){
  const startTab=Date.now()
  let t
  while(Date.now()-startTab<33000){
-   await p.waitForTimeout(520)
+   await p.waitForTimeout(250)
    t=ctx.pages().find(x=>!previous.has(x)&&host(x,"teaflight.com"))
    if(t)break
    for(const x of ctx.pages())if(!previous.has(x)&&x.url()!=="about:blank"&&await x.locator("body").count()){
@@ -165,7 +169,7 @@ async function checkout(p,d){
    const start=Date.now()
    let quote,observed
    while(Date.now()-start<55000){
-    await t.waitForTimeout(1150)
+    await t.waitForTimeout(540)
     const s=await visible(t)
     if(!host(t,"teaflight.com"))continue
     if(/sold out|no longer available|no tickets left|price (has )?(increased|changed)|flight (is )?unavailable/i.test(s))fail("expired")
@@ -225,7 +229,7 @@ export async function operating(context,d,i){
 const info=(brand,status,d)=>({brand,status,depart:d.depart,back:d.back,checked:Date.now()})
 // Reuse public static assets and the essential-only preference within one
 // finite comparison. Every search and seller summary is independently read.
-export const publicContext=b=>b.newContext({locale:"en-HK",acceptDownloads:false})
+export const publicContext=b=>b.newContext({locale:"en-HK",acceptDownloads:false,reducedMotion:"reduce"})
 export async function find(browser,d,show=()=>{},context){
  if(!isPair(d,localDay(Date.now())))fail("expired")
  const c=context||await publicContext(browser)
@@ -294,15 +298,19 @@ async function selectCarrier(page,d,op,unfiltered){
  const same=x=>x.operators.every(v=>v===op)
  const first=unfiltered.find(same)
  if(first)return first
- const text=page.getByText(labels[op],{exact:true}).first()
- const parent=text.locator("xpath=ancestor::*[.//button[normalize-space(.)='Only'] or .//a[normalize-space(.)='Only']][1]")
- if(!await parent.count())fail("notListed")
- const only=parent.getByText("Only",{exact:true}).first()
- await choose(page,only,parent)
+ const text=page.getByText(labels[op],{exact:true}).filter({visible:true}).first()
+ const control=page.locator('button[aria-label="'+labels[op]+' only"]').first()
+ if(await control.count()&&await text.isVisible()){
+   await choose(page,control,text)
+ }else{
+   const parent=text.locator("xpath=ancestor::*[.//button[normalize-space(.)='Only'] or .//a[normalize-space(.)='Only']][1]")
+   if(!await parent.count())fail("notListed")
+   await choose(page,parent.getByText("Only",{exact:true}).first(),parent)
+ }
  const start=Date.now()
  let prev=""
  while(Date.now()-start<22000){
-  await page.waitForTimeout(900)
+  await page.waitForTimeout(450)
   const s=await visible(page)
   if(!host(page,"skyscanner.com.hk"))fail("unavailable")
   const list=cards(s,d)
@@ -314,23 +322,57 @@ async function selectCarrier(page,d,op,unfiltered){
  }
  fail("notListed")
 }
-export async function readCarrier(browser,d,op,show=()=>{}){
- if(!isPair(d,localDay(Date.now()))||!Object.hasOwn(labels,op))return {reason:"expired"}
+// One ordinary browser session per search lane, for this request only.
+// After a successful checkout, the public Back control can restore the
+// same date pair. Always re-read the loaded cheapest list and match the
+// new operator, both flight numbers and a separate supplier receipt.
+export async function makeReader(browser){
  const ctx=await publicContext(browser)
  ctx.setDefaultTimeout(18000)
- const page=await ctx.newPage()
- try{
-  show("search")
-  const list=await search(page,d)
-  show("airline")
-  const item=await selectCarrier(page,d,op,list)
-  show("flights")
-  const {legs}=await providers(page,d,item)
-  if(!legs.every(l=>l.op===op))fail("operator")
-  show("checkout")
-  const detail=await checkout(page,d)
-  if(!legs.every((leg,i)=>sameLeg(leg,detail.ticket[i])))fail("operator")
-  return {detail,legs}
- }catch(e){return {reason:reason(e)==="unavailable"&&e?.name==="TimeoutError"?"timeout":reason(e)}}
- finally{await ctx.close().catch(()=>{})}
+ let page,previous=""
+ const reset=async()=>{
+  await Promise.all(ctx.pages().map(t=>t.close().catch(()=>{})))
+  page=null
+  previous=""
+ }
+ const read=async (d,op,show=()=>{})=>{
+  if(!isPair(d,localDay(Date.now()))||!Object.hasOwn(labels,op))return {reason:"expired"}
+  const dates=d.depart+"/"+d.back
+  try{
+   show("search")
+   let list
+   if(page&&previous===dates&&host(page,"skyscanner.com.hk")){
+    try{
+     const r=await page.goBack({waitUntil:"domcontentloaded",timeout:9500})
+     if([401,403,429,432].includes(r?.status()))fail("challenge")
+     if(host(page,"skyscanner.com.hk"))list=await search(page,d,true)
+    }catch(e){if(reason(e)==="challenge")throw e}
+   }
+   if(!list){
+    await reset()
+    page=await ctx.newPage()
+    list=await search(page,d)
+   }
+   show("airline")
+   const item=await selectCarrier(page,d,op,list)
+   show("flights")
+   const {legs}=await providers(page,d,item)
+   if(!legs.every(l=>l.op===op))fail("operator")
+   show("checkout")
+   const detail=await checkout(page,d)
+   if(!legs.every((leg,i)=>sameLeg(leg,detail.ticket[i])))fail("operator")
+   previous=dates
+   return {detail,legs}
+  }catch(e){
+   const code=reason(e)==="unavailable"&&e?.name==="TimeoutError"?"timeout":reason(e)
+   await reset()
+   return {reason:code}
+  }
+ }
+ return {read,close:()=>ctx.close().catch(()=>{})}
+}
+export async function readCarrier(browser,d,op,show=()=>{}){
+ const reader=await makeReader(browser)
+ try{return await reader.read(d,op,show)}
+ finally{await reader.close()}
 }

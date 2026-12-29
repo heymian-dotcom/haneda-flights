@@ -13,17 +13,42 @@ window.haneda = {
         {
           "op": "UO",
           "number": "UO625",
+          "date": "2027-03-07",
+          "arrive": "2027-03-07",
+          "dep": "06:35",
+          "arr": "10:50"
+        }
+      ],
+      "price": 1799,
+      "base": 625,
+      "taxes": 1174,
+      "carryOn": 0,
+      "observedAt": 1798537192071
+    },
+    {
+      "legs": [
+        {
+          "op": "UO",
+          "number": "UO628",
+          "date": "2027-03-03",
+          "arrive": "2027-03-04",
+          "dep": "19:55",
+          "arr": "00:45"
+        },
+        {
+          "op": "UO",
+          "number": "UO625",
           "date": "2027-03-09",
           "arrive": "2027-03-09",
           "dep": "06:35",
           "arr": "10:50"
         }
       ],
-      "price": 1807,
-      "base": 1795,
+      "price": 1808,
+      "base": 1796,
       "taxes": 12,
       "carryOn": "unknown",
-      "observedAt": 1798524639065
+      "observedAt": 1798536674004
     },
     {
       "legs": [
@@ -80,31 +105,6 @@ window.haneda = {
         {
           "op": "UO",
           "number": "UO628",
-          "date": "2027-02-25",
-          "arrive": "2027-02-26",
-          "dep": "19:55",
-          "arr": "00:45"
-        },
-        {
-          "op": "UO",
-          "number": "UO625",
-          "date": "2027-03-01",
-          "arrive": "2027-03-01",
-          "dep": "06:35",
-          "arr": "10:50"
-        }
-      ],
-      "price": 1939,
-      "base": 753,
-      "taxes": 1186,
-      "carryOn": 0,
-      "observedAt": 1798511512204
-    },
-    {
-      "legs": [
-        {
-          "op": "UO",
-          "number": "UO628",
           "date": "2027-03-03",
           "arrive": "2027-03-04",
           "dep": "19:55",
@@ -149,6 +149,31 @@ window.haneda = {
       "taxes": 1176,
       "carryOn": 0,
       "observedAt": 1798510953627
+    },
+    {
+      "legs": [
+        {
+          "op": "UO",
+          "number": "UO628",
+          "date": "2027-02-25",
+          "arrive": "2027-02-26",
+          "dep": "19:55",
+          "arr": "00:45"
+        },
+        {
+          "op": "UO",
+          "number": "UO625",
+          "date": "2027-03-01",
+          "arrive": "2027-03-01",
+          "dep": "06:35",
+          "arr": "10:50"
+        }
+      ],
+      "price": 1958,
+      "base": 779,
+      "taxes": 1179,
+      "carryOn": 0,
+      "observedAt": 1798536850898
     },
     {
       "legs": [
@@ -254,6 +279,33 @@ window.haneda = {
       "legs": [
         {
           "op": "JL",
+          "number": "JL26",
+          "date": "2027-02-25",
+          "arrive": "2027-02-25",
+          "dep": "15:35",
+          "arr": "20:25"
+        },
+        {
+          "op": "JL",
+          "number": "JL29",
+          "date": "2027-03-01",
+          "arrive": "2027-03-01",
+          "dep": "09:35",
+          "arr": "13:50"
+        }
+      ],
+      "price": 4277,
+      "base": 2285,
+      "taxes": 1992,
+      "carryOn": "unknown",
+      "observedAt": 1798536918980,
+      "singleSaver": true,
+      "checkedBags": "unknown"
+    },
+    {
+      "legs": [
+        {
+          "op": "JL",
           "number": "JL28",
           "date": "2027-02-28",
           "arrive": "2027-02-28",
@@ -296,17 +348,133 @@ window.haneda = {
           "arr": "14:25"
         }
       ],
-      "price": 4445,
-      "base": 3268,
-      "taxes": 1177,
+      "price": 4447,
+      "base": 3269,
+      "taxes": 1178,
       "carryOn": "unknown",
-      "observedAt": 1798524637457,
+      "observedAt": 1798537024390,
       "singleSaver": true,
       "checkedBags": "unknown",
       "bagInfo": [
         "1×7/1×23",
         "1×7/1×23"
       ]
+    },
+    {
+      "legs": [
+        {
+          "op": "CX",
+          "number": "CX542",
+          "date": "2027-02-25",
+          "arrive": "2027-02-25",
+          "dep": "16:30",
+          "arr": "21:15"
+        },
+        {
+          "op": "CX",
+          "number": "CX543",
+          "date": "2027-03-01",
+          "arrive": "2027-03-01",
+          "dep": "10:10",
+          "arr": "14:25"
+        }
+      ],
+      "price": 4449,
+      "base": 3271,
+      "taxes": 1178,
+      "carryOn": "unknown",
+      "observedAt": 1798536845822,
+      "singleSaver": true,
+      "checkedBags": "unknown",
+      "bagInfo": [
+        "1×7/1×23",
+        "1×7/1×23"
+      ]
+    },
+    {
+      "legs": [
+        {
+          "op": "CX",
+          "number": "CX542",
+          "date": "2027-03-03",
+          "arrive": "2027-03-03",
+          "dep": "16:30",
+          "arr": "21:15"
+        },
+        {
+          "op": "CX",
+          "number": "CX543",
+          "date": "2027-03-07",
+          "arrive": "2027-03-07",
+          "dep": "10:10",
+          "arr": "14:25"
+        }
+      ],
+      "price": 4449,
+      "base": 3271,
+      "taxes": 1178,
+      "carryOn": "unknown",
+      "observedAt": 1798537354784,
+      "singleSaver": true,
+      "checkedBags": "unknown",
+      "bagInfo": [
+        "1×7/1×23",
+        "1×7/1×23"
+      ]
+    },
+    {
+      "legs": [
+        {
+          "op": "NH",
+          "number": "NH814",
+          "date": "2027-02-25",
+          "arrive": "2027-02-25",
+          "dep": "00:15",
+          "arr": "05:00"
+        },
+        {
+          "op": "NH",
+          "number": "NH859",
+          "date": "2027-03-01",
+          "arrive": "2027-03-01",
+          "dep": "08:50",
+          "arr": "12:55"
+        }
+      ],
+      "price": 4606,
+      "base": 2288,
+      "taxes": 2318,
+      "carryOn": "unknown",
+      "observedAt": 1798536925347,
+      "singleSaver": true,
+      "checkedBags": "unknown"
+    },
+    {
+      "legs": [
+        {
+          "op": "NH",
+          "number": "NH814",
+          "date": "2027-03-03",
+          "arrive": "2027-03-03",
+          "dep": "00:15",
+          "arr": "05:00"
+        },
+        {
+          "op": "NH",
+          "number": "NH859",
+          "date": "2027-03-07",
+          "arrive": "2027-03-07",
+          "dep": "08:50",
+          "arr": "12:55"
+        }
+      ],
+      "price": 4613,
+      "base": 2295,
+      "taxes": 2318,
+      "carryOn": "unknown",
+      "observedAt": 1798537497841,
+      "singleSaver": true,
+      "checkedBags": "unknown"
     },
     {
       "legs": [
@@ -328,10 +496,10 @@ window.haneda = {
         }
       ],
       "price": 4617,
-      "base": 2298,
-      "taxes": 2319,
+      "base": 2299,
+      "taxes": 2318,
       "carryOn": "unknown",
-      "observedAt": 1798524707438,
+      "observedAt": 1798536756120,
       "singleSaver": true,
       "checkedBags": "unknown"
     },
@@ -355,10 +523,41 @@ window.haneda = {
         }
       ],
       "price": 6600,
-      "base": 4607,
-      "taxes": 1993,
+      "base": 4608,
+      "taxes": 1992,
       "carryOn": "unknown",
-      "observedAt": 1798524704364,
+      "observedAt": 1798536753153,
+      "singleSaver": true,
+      "checkedBags": "unknown",
+      "bagInfo": [
+        "?/2×23",
+        "?/2×23"
+      ]
+    },
+    {
+      "legs": [
+        {
+          "op": "JL",
+          "number": "JL26",
+          "date": "2027-03-03",
+          "arrive": "2027-03-03",
+          "dep": "15:35",
+          "arr": "20:25"
+        },
+        {
+          "op": "JL",
+          "number": "JL29",
+          "date": "2027-03-07",
+          "arrive": "2027-03-07",
+          "dep": "09:35",
+          "arr": "13:50"
+        }
+      ],
+      "price": 6778,
+      "base": 4786,
+      "taxes": 1992,
+      "carryOn": "unknown",
+      "observedAt": 1798537458849,
       "singleSaver": true,
       "checkedBags": "unknown",
       "bagInfo": [

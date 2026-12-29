@@ -547,3 +547,139 @@ dialog.comparison{width:min(930px,calc(100% - 32px))}
  #airlines button{font-size:.83rem}
  #airlines button small{font-size:.75rem}
 }
+
+/* Lead with actual trips. Keep the optional controls after the suggestions. */
+main.wide{padding-top:1.1rem}
+.nav{height:62px}
+.hero{border-radius:18px;min-height:138px;padding:1.15rem 1.75rem}
+.hero h1{font-size:clamp(1.65rem,3.6vw,2.25rem);margin:.24rem 0 .3rem}
+.hero .eyebrow{font-size:.825rem}
+.scenery{background-position:right 36%}
+.pitch{display:flex;align-items:center;justify-content:space-between;gap:.65rem;margin:1.28rem 0 .88rem}
+#pickIntro{font-size:.9rem;color:var(--soft);margin-top:.27rem}
+#refresh{min-width:148px;min-height:44px;padding:.45rem 1rem}
+#refresh:disabled{background:#e8efef;opacity:1;color:#17594e;cursor:progress}
+#refresh .loader{border-color:#216f641f;border-top-color:#17594e;animation:loadSpin 1s linear infinite}
+@keyframes loadSpin{to{transform:rotate(1turn)}}
+#runStatus{color:#41586a;font-size:.9rem;background:none;border-radius:0;margin:0 0 .75rem;padding:0}
+#elapsed{font-size:.88rem}
+#meter{height:3px}
+#runMore{position:relative;min-height:44px;padding:.15rem .1rem .1rem}
+#history{position:absolute;top:0;right:0;font-size:.875rem;padding:0 .25rem}
+#runTable{border:0;margin:0}
+#runTable summary{width:max-content;font-weight:580;color:var(--soft);padding:.55rem .12rem}
+#runTable summary:after{margin-left:8px}
+#proposals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#proposals[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#proposals[data-count="1"]{grid-template-columns:minmax(0,1fr)}
+.deal{--note:#546474;--hair:#e0e6eb;--badgeColor:#245449;--badgeBg:#e5f2ec;--accent:#a4332f;
+ display:flex;flex-flow:column;gap:0;justify-content:flex-start;align-items:stretch;text-align:left;padding:1rem 1.1rem .84rem;
+ min-width:0;white-space:normal;font-weight:510;line-height:1.45;
+ background:var(--paper);border-radius:17px;border:1px solid #d9e1e6;box-shadow:0 3px 9px #1a395406;
+ transition:box-shadow .16s,border-color .16s}
+.deal:first-child:not(.earlier){--note:#d2e3ee;--hair:#ffffff35;--badgeColor:#7c1e1b;--badgeBg:#ffd8cb;--accent:white;
+ color:white;border-color:#162f43;background:linear-gradient(115deg,#18364c,#11283c)}
+.deal.earlier{background:#f9fbfc;box-shadow:none;border-style:dashed}
+#proposals .deal:hover{border-color:#568495;box-shadow:0 5px 15px #21476917}
+.deal:focus-visible{outline-offset:2px}
+.dealTop,.dealCore,.dealFoot,.tripLeg,.tripCode{display:flex;align-items:center}
+.dealTop{gap:.55rem;min-height:1.68rem;flex-wrap:wrap;row-gap:.14rem}
+.dealTag{font-size:.855rem;color:var(--badgeColor);background:var(--badgeBg);border-radius:.43rem;padding:.18rem .48rem;line-height:1.52;font-weight:730}
+.deal:nth-child(3){--badgeBg:#ecf0fa;--badgeColor:#40548b}
+.dealAir{font-size:.93rem;font-weight:640}
+.asOf{font-size:.8125rem;color:var(--note);font-weight:490;margin-left:auto}
+.dealCore{justify-content:space-between;gap:4px;flex-wrap:wrap;align-items:baseline;margin:.62rem 0}
+.dealDates{font-size:1.29rem;letter-spacing:.01em;font-weight:710}
+.dealDates span,.dash{color:var(--note);font-weight:470}
+.dealPrice{font-size:1.82rem;font-weight:780;letter-spacing:-.027em;line-height:1.2;color:var(--accent)}
+.dealPrice small{font-size:.895rem;letter-spacing:0;padding-right:.18em;font-weight:630}
+.dealTrip{display:grid;gap:.26rem;margin:.05rem 0 .82rem}
+.tripLeg{justify-content:space-between;gap:.65rem}
+.tripCode{gap:.41rem;font-size:.93rem;font-weight:600}
+.tripCode small{color:var(--note);font-size:.835rem;font-weight:530}
+.tripTime{font-size:1.025rem;font-weight:640}
+.tripTime sup{margin-left:.12rem;font-size:.72rem;color:var(--accent);vertical-align:super;line-height:0}
+.dealFoot{margin-top:auto;color:var(--note);border-top:1px solid var(--hair);padding-top:.68rem;justify-content:space-between;column-gap:.55rem;flex-wrap:wrap;font-size:.875rem;font-weight:500}
+.dealFoot b{font-weight:720;color:var(--ink)}
+.deal:first-child:not(.earlier) .dealFoot b{color:white}
+.because{font-weight:580}
+.noDeal{grid-column:1/-1;border:1px solid #e1e6e9;border-radius:13px;padding:1.2rem;background:#fff;font-size:1rem}
+#browse{margin-top:1.45rem;padding-top:1.05rem;border-top:1px solid #dbe2e7;display:flex;flex-direction:column;min-width:0}
+#browse .toolbar{order:-1;margin:0 0 .15rem;gap:.55rem}
+#browse #title{font-size:1.27rem}
+#browse .liveTools{background:none;border:0;padding:0;margin-bottom:.22rem}
+#chooseDates{flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:.6rem;row-gap:1px;color:var(--soft);max-width:100%}
+#routeDates{font-size:.9rem;font-weight:590}
+#airlines button{width:100%}
+@media(max-width:975px) and (min-width:761px){
+ .wide{width:calc(100% - 40px)}
+ #proposals{gap:10px}
+ .deal{padding:.85rem .75rem}
+ .dealCore{margin:.6rem 0}
+ .dealTop{gap:.35rem}
+ .dealPrice{font-size:1.62rem}
+ .dealDates{font-size:1.12rem}
+ .dealTag{font-size:.8125rem;padding:.17rem .3rem}
+ .dealAir{font-size:.875rem}
+ .dealFoot{min-height:3.35rem;display:grid;align-content:start;gap:.18rem}
+}
+@media(min-width:761px){
+ #proposals[data-count="1"] .deal{display:grid;grid-template-columns:minmax(220px,1.1fr) minmax(180px,1fr) minmax(180px,.9fr);column-gap:1.7rem;align-items:center}
+ #proposals[data-count="1"] .dealTrip{grid-row:1/3;grid-column:2;margin:0}
+ #proposals[data-count="1"] .dealCore{margin:.35rem 0 0}
+ #proposals[data-count="1"] .dealFoot{margin:0;grid-column:3;grid-row:1/3;border-top:0;border-left:1px solid var(--hair);display:grid;padding:.4rem 0 .4rem 1.4rem;gap:.3rem}
+}
+@media(max-width:760px){
+ .nav{height:54px}
+ main.wide{padding-top:.65rem}
+ .hero{padding:.9rem 1.2rem;min-height:106px;border-radius:15px}
+ .hero .eyebrow{display:none}
+ .hero h1{margin:0 0 .35rem;font-size:1.6rem}
+ .hero .herocopy p{font-size:.875rem}
+ .pitch{margin:1rem 0 .74rem}
+ .pitch h2,#browse #title{font-size:1.18rem}
+ #pickIntro{font-size:.875rem;margin-top:.15rem}
+ #refresh{font-size:.92rem;min-width:122px;min-height:42px;padding:.4rem .75rem}
+ #proposals,#proposals[data-count="2"]{grid-template-columns:minmax(0,1fr);gap:10px}
+ .deal{padding:.78rem .95rem .73rem;border-radius:15px}
+ .dealCore{margin:.4rem 0}
+ .dealPrice{font-size:1.74rem}
+ .dealDates{font-size:1.22rem}
+ .dealTop{column-gap:.6rem}
+ .dealTrip{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:.25rem 0 .65rem}
+ .tripLeg{display:grid;gap:.12rem;justify-content:start}
+ .tripLeg+.tripLeg{border-left:1px solid var(--hair);padding-left:.95rem}
+ .tripCode,.tripCode small{font-size:.84rem;color:var(--note)}
+ .tripTime{font-size:1rem}
+ .dealFoot{padding-top:.52rem;font-size:.88rem}
+ #browse{padding-top:.9rem;margin-top:1rem}
+ #runStatus{margin-bottom:.7rem}
+ #runStatus .runLine p{font-size:.87rem}
+}
+@media(max-width:420px){
+ .hero{min-height:90px;padding:.78rem .96rem}
+ .hero h1{font-size:1.42rem}
+ .hero .herocopy p{font-size:.82rem}
+ #refresh{min-width:112px}
+ #refresh svg{display:block}
+ #chooseDates{column-gap:.48rem}
+ #browse .toolbar{flex-wrap:wrap}
+ #browse #title{font-size:1.12rem}
+ .dealTop{column-gap:.43rem}
+ .dealTag{font-size:.82rem}
+ .dealTrip{gap:.58rem}
+ .tripLeg+.tripLeg{padding-left:.72rem}
+}
+@media(max-width:361px){
+ #refresh{min-width:95px;padding:.42rem .55rem;font-size:.875rem}
+ #refresh svg{display:none}
+ #pickIntro{font-size:.82rem}
+ .deal{padding:.72rem}
+ .dealPrice{font-size:1.55rem}
+ .tripLeg+.tripLeg{padding-left:.5rem}
+ .tripTime{font-size:.915rem}
+ .tripTime sup{font-size:.685rem}
+ #browse .tools{gap:.3rem}
+ #airlines button{font-size:.83rem}
+}
+@media(prefers-reduced-motion:reduce){.loader,#refresh .loader{animation:none}#barFill{transition:none}}

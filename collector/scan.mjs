@@ -1,4 +1,5 @@
-import {readCarrier,publicContext,operating,reason} from "./find.mjs"
+import {previous} from "./publish.mjs"
+import {makeReader,publicContext,operating,reason} from "./find.mjs"
 import {isPair,saleQuote} from "./browser.ts"
 import {localDay,sameLeg} from "./segments.ts"
 import {setTimeout as pause} from "node:timers/promises"
@@ -23,65 +24,93 @@ export function confirm(result,calendar,op,now=Date.now()){
  if(!quote)return
  return {sale,quote}
 }
+// Prior receipts decide which carrier gets checked first, never the answer.
+// Give each proposed trip a browser lane so both lead fares can arrive early.
+export function priorities(dates,archive){
+ return dates.map(date=>{
+  const price=new Map()
+  for(const q of archive){
+   if(q.legs.map(l=>l.date).join("/")!==date||q.legs[0].op!==q.legs[1].op)continue
+   const op=q.legs[0].op
+   if(!price.has(op)||q.price<price.get(op))price.set(op,q.price)
+  }
+  return [...carriers].sort((a,b)=>(price.get(a)??Infinity)-(price.get(b)??Infinity))
+    .map(op=>({date,op,phase:"waiting"}))
+ })
+}
 export async function scan(browser,dates,existing,report=()=>{},options={}){
  if(!validPairs(dates))throw Error("Invalid date set")
  const calendar=[...existing],sales=[]
  const opened=Date.now(),retried=new Set()
- const rows=dates.flatMap(date=>carriers.map(op=>({date,op,phase:"waiting"})))
+ const groups=priorities(dates,options.archive??previous()),rows=groups.flat()
  const progress=()=>report({rows:structuredClone(rows)})
  let halt=false
- const change=(row,phase)=>{row.phase=phase;progress()}
+ const change=(row,phase)=>{
+  if(row.phase===phase)return
+  row.phase=phase
+  progress()
+ }
  progress()
- for(const date of dates){
-  if(halt)break
-  const [depart,back]=date.split("/"),d={depart,back}
-  const group=rows.filter(x=>x.date===date)
-  const context=await publicContext(browser)
-  const load=async (i,force=false)=>{
-   const day=i?back:depart
-   const prev=calendar.find(x=>x.i===i&&x.date===day)
-   if(!force&&prev&&Date.now()-prev.checked<(options.maxScheduleAge??86400000))return
-   try{
+ const pending=new Map()
+ const context=await publicContext(browser)
+ async function loadDay(d,i){
+  const date=i?d.back:d.depart
+  const prev=calendar.find(x=>x.i===i&&x.date===date)
+  if(prev&&prev.checked<=Date.now()&&Date.now()-prev.checked<(options.maxScheduleAge??86400000))return
+  if(halt)return
+  try{
     const found=await operating(context,d,i)
-    const update={i,date:day,rows:found,checked:Date.now()}
+    const update={i,date,rows:found,checked:Date.now()}
     if(prev)Object.assign(prev,update)
     else calendar.push(update)
-   }catch(e){if(reason(e)==="challenge")halt=true}
-  }
-  const schedules=(async()=>{await load(0);if(!halt)await load(1)})()
-  const line=async()=>{
-   while(!halt){
-    const row=group.find(r=>r.phase==="waiting")||group.find(r=>r.phase==="retry")
-    if(!row)return
-    change(row,"search")
-    let result
-    try{result=await readCarrier(browser,d,row.op,phase=>change(row,phase))}
-    catch{result={reason:"unavailable"}}
-    if(result.reason){
-     if(result.reason==="challenge")halt=true
-     // A transient UI timeout can recover in a new tab. Try once, after
-     // the other operators. Never reattempt a challenge or a rejected fare.
-     if(!halt&&result.reason==="timeout"&&!retried.has(row)&&Date.now()-opened<500000&&retried.size<2){
-       retried.add(row)
-       change(row,"retry")
-     }else change(row,result.reason)
-    }else{
-     change(row,"schedule")
-     await schedules
-     const verified=confirm(result,calendar,row.op)
-     if(verified){
-      sales.push(verified.sale)
-      row.quote=verified.quote
-      row.scheduleAt=Math.min(...result.legs.map((l,i)=>calendar.find(r=>r.i===i&&r.date===l.date).checked))
-      change(row,"verified")
-     }else change(row,"unmatched")
-    }
-    if(!halt&&group.some(r=>r.phase==="waiting"||r.phase==="retry"))await pause(1600)
-   }
-  }
-  try{await Promise.all([schedules,line(),pause(1500).then(line)])}
-  finally{await context.close().catch(()=>{})}
+  }catch(e){if(reason(e)==="challenge")halt=true}
  }
+ function day(d,i){
+  const key=i+"-"+(i?d.back:d.depart)
+  if(!pending.has(key))pending.set(key,loadDay(d,i))
+  return pending.get(key)
+ }
+ const schedules=dates.map(async date=>{
+   const [depart,back]=date.split("/"),d={depart,back}
+   await day(d,0)
+   if(!halt)await day(d,1)
+ })
+ const pauseFor=options.pauseFor??pause
+ const line=async index=>{
+   const group=groups[index]
+   const reader=await (options.reader??makeReader)(browser)
+   try{
+    while(!halt){
+     const row=group.find(r=>r.phase==="waiting")||group.find(r=>r.phase==="retry")
+     if(!row)return
+     const [depart,back]=row.date.split("/")
+     change(row,"search")
+     let result
+     try{result=await reader.read({depart,back},row.op,phase=>change(row,phase))}
+     catch{result={reason:"unavailable"}}
+     if(result.reason){
+       if(result.reason==="challenge")halt=true
+       const retry=!halt&&result.reason==="timeout"&&!retried.has(row)&&Date.now()-opened<500000&&retried.size<2
+       if(retry)retried.add(row)
+       change(row,retry?"retry":result.reason)
+     }else{
+       change(row,"schedule")
+       await schedules[index]
+       const verified=confirm(result,calendar,row.op)
+       if(verified){
+        sales.push(verified.sale)
+        row.quote=verified.quote
+        row.scheduleAt=Math.min(...result.legs.map((l,i)=>calendar.find(r=>r.i===i&&r.date===l.date).checked))
+        change(row,"verified")
+       }else change(row,"unmatched")
+     }
+     if(!halt&&group.some(r=>r.phase==="waiting"||r.phase==="retry"))await pauseFor(1300)
+    }
+   }finally{await reader.close()}
+ }
+ try{
+   await Promise.all([...schedules,line(0),pauseFor(1300).then(()=>line(dates.length-1))])
+ }finally{await context.close().catch(()=>{})}
  for(const row of rows)if(["waiting","retry"].includes(row.phase))row.phase="paused"
  progress()
  return {sales,calendar,rows}

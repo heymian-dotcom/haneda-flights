@@ -48,7 +48,7 @@ window.liveFares=(()=>{
     return {id:res.id,started:res.started,updated:res.updated,status:res.status,dates:res.dates,rows};
   }
   async function request(path,method="GET",body){
-    const ctrl=new AbortController(),stop=setTimeout(()=>ctrl.abort(),18000);
+    const ctrl=new AbortController(),stop=setTimeout(()=>ctrl.abort(),path==="/recent"?3800:15000);
     try{
       const response=await fetch(endpoint+path,{method,body,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:ctrl.signal});
       const data=await response.json();
@@ -81,9 +81,9 @@ window.liveFares=(()=>{
         const fingerprint=JSON.stringify([result.status,result.rows]);
         if(lastChange!==fingerprint)update(result);
         lastChange=fingerprint;
-        if(result.status==="done")return result;
+        if(result.status==="done"){remember(null);return result;}
         if(Date.now()-result.updated>80000)throw Error("offline");
-        await new Promise(resolve=>setTimeout(resolve,3600));
+        await new Promise(resolve=>setTimeout(resolve,result.rows.some(r=>r.quote)?3200:1800));
       }
       if(Date.now()-bookmark.at>=840000)throw Error("expired");
       try{
@@ -95,23 +95,67 @@ window.liveFares=(()=>{
       }
     }
   }
+  // Previously checked receipts can render immediately. They never promote
+  // themselves to rows in a new job or acquire another observation time.
+  function history(rows,dates,now=Date.now()){
+    const seen=new Map();
+    if(!Array.isArray(rows))return [];
+    for(const row of rows.slice(0,160)){
+      if(!row||row.phase!=="verified"||!Number.isSafeInteger(row.started)||row.started<=0||
+        !Number.isSafeInteger(row.scheduleAt)||row.scheduleAt<row.started-86400000||
+        (dates&&!dates.includes(row.date)))continue;
+      const {op,date,started,scheduleAt}=row;
+      const quote=validate(row.quote,op,date,started);
+      if(!quote||now-quote.observedAt>=172800000||quote.observedAt-started>900000||
+        scheduleAt>quote.observedAt+900000||scheduleAt>now+30000)continue;
+      const id=op+date;
+      if((seen.get(id)?.quote.observedAt||0)<quote.observedAt)seen.set(id,{op,date,quote,started,scheduleAt,phase:"verified"});
+    }
+    return [...seen.values()].sort((a,b)=>b.quote.observedAt-a.quote.observedAt).slice(0,64);
+  }
+  const key="haneda.checked.v1";
+  function stored(){
+    try{return history(JSON.parse(localStorage.getItem(key)));}catch{return []}
+  }
+  function cache(rows){
+    const receipts=history([...rows,...stored()]);
+    try{localStorage.setItem(key,JSON.stringify(receipts));}catch{}
+    return receipts;
+  }
+  async function recent(dates){
+    const x=await request("/recent","POST",JSON.stringify({dates}));
+    if(!x||JSON.stringify(x.dates)!==JSON.stringify(dates)||!Array.isArray(x.rows))throw Error("invalid");
+    return {rows:history(x.rows,dates),online:x.online,busy:x.busy,active:x.active?parse(x.active,dates):null};
+  }
+  function recentlyChecked(rows,dates,now=Date.now()){
+    // Most recent full scan only. A missing carrier still gets a new try.
+    return dates.length>0&&dates.every(date=>operators.every(op=>rows.some(r=>r.op===op&&r.date===date&&
+      r.quote&&now-r.quote.observedAt<300000)));
+  }
   function pick(choices){
-    const price=[...choices].sort((a,b)=>a.price-b.price||a.p.leave-b.p.leave);
+    const price=[...choices].sort((a,b)=>a.price-b.price||a.p.leave-b.p.leave||b.days-a.days);
     const leave=[...price].sort((a,b)=>a.p.leave-b.p.leave||a.price-b.price);
     const result=[];
+    const used=q=>result.some(x=>x.q.id===q.id);
     const push=(q,tag)=>{
-      if(q&&!result.some(x=>x.q.id===q.id))result.push({q,tag});
+      if(q&&!used(q)&&result.length<3)result.push({q,tag});
     };
-    if(price.length===1)push(price[0],"已核價");
-    else if(price.length){
-      push(price[0],price[0]===leave[0]?"最平兼慳假":"最低價");
-      push(leave[0],"最慳假");
-      for(const q of price){
-        if(result.length>=3)break;
-        if(!result.some(x=>x.q.op===q.op))push(q,"");
-      }
-    }
+    const first=price[0];
+    if(!first)return result;
+    if(price.length===1){push(first,"已核價");return result;}
+    push(first,first===leave[0]?"最平兼慳假":"最低價");
+    push(leave[0],"最慳假");
+    // For flexible dates, look for a meaningfully longer trip for a small
+    // fare difference. Otherwise show a day flight or a work-ready return.
+    const longer=price.filter(q=>!used(q)&&q.days>=first.days+2&&q.price<=first.price*1.2&&q.p.leave<=first.p.leave+2)
+      .sort((a,b)=>(a.price-first.price)/(a.days-first.days)-(b.price-first.price)/(b.days-first.days)||
+        Math.abs(10-a.days)-Math.abs(10-b.days)||a.price-b.price);
+    push(longer[0],"玩多幾日");
+    if(first.p.inRed||first.p.outRed)push(price.find(q=>!q.p.inRed&&!q.p.outRed),"唔搭紅眼");
+    if(first.p.returnKind!=="office")push(price.find(q=>q.p.returnKind==="office"),"落機返工");
+    for(const q of price)if(!result.some(x=>x.q.op===q.op))push(q,"另一航司");
+    for(const q of price)if(!result.some(x=>x.q.days===q.days))push(q,"另一行程");
     return result;
   }
-  return {run,restore,remember,operators,ongoing,phases,pick,parse,pairOK,validate};
+  return {run,restore,remember,operators,ongoing,phases,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked};
 })();
