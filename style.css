@@ -343,3 +343,135 @@ details.scope{padding:1.2rem 0;border-top:1px solid var(--rule)}
  .sorts button{padding-inline:.3rem}
  .leg,.detailMain .leg{grid-template-columns:90px 53px minmax(30px,1fr) 64px}
 }
+
+/* Flight controls and comparison */
+nav{gap:1rem}
+.tools,.results,.lineplan,.tableTitle,#airlines,.workline,.workhours,.timesPreview,#tray{display:flex;gap:.65rem;align-items:center}
+.toolbar{margin:1.6rem 0 1rem}
+.tools button{min-height:42px;padding-inline:1.15rem}
+#airlines{overflow-x:auto;scrollbar-width:thin;padding:3px 2px;gap:.55rem}
+#airlines button{border-radius:20px;border:1px solid #d8e0e5;color:#48596a;background:white;font-size:.92rem;min-height:38px;padding:.36rem 1.15rem}
+#airlines button[aria-pressed=true]{background:#192e42;color:white;border-color:#192e42}
+.lineplan,.tableTitle,.timesPreview{justify-content:space-between}
+.lineplan{margin:.15rem 0 .6rem;flex-wrap:wrap;gap:0 .25rem}
+.lineplan .plain{font-weight:520;color:var(--soft);font-size:.91rem;white-space:normal;text-align:left;min-height:37px}
+.lineplan #clear,.editWork{color:var(--red)}
+#quick:after{content:"";width:6px;height:6px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-45deg)}
+.results,.tableTitle span{color:var(--soft);font-size:.91rem}
+.results{gap:2px}.results button{width:36px;min-height:38px}
+.sortline{margin-bottom:.5rem}
+.scope#scope{font-size:.89rem;margin-bottom:1rem}
+.workline{margin:.3rem 0 .25rem;gap:.42rem;flex-wrap:wrap}
+.workline span,.leaveDates span{padding:.22rem .57rem;background:#f0f4f6;color:#415668;font-size:.86rem;font-weight:550;border-radius:6px}
+.workline span:nth-child(2){color:#215c53;background:#edf6f1}
+.noPrice{display:block;font-size:1.35rem;letter-spacing:.02em}
+.ticket .when{padding-block:.2rem}
+.pick{min-height:38px;font-size:.895rem;font-weight:600}
+.pick i{display:inline-grid;place-items:center;border:1.5px solid #8e9ca7;border-radius:5px;width:17px;height:17px;line-height:1;color:#fff;font-style:normal}
+.pick[aria-pressed=true] i{background:var(--ink);border-color:var(--ink)}
+.picked{border-color:#47637b;box-shadow:0 0 0 1px #47637b}
+.picked .pick{color:var(--ink)}
+.tableTitle{margin-top:2rem}
+.tableTitle h3{font-size:1.22rem}
+.expand{width:100%;margin:.16rem 0 1rem;background:transparent}
+#tray{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));padding:.65rem .8rem .65rem 1.15rem;gap:1rem;background:var(--ink);color:#fff;border-radius:17px;box-shadow:0 10px 32px #142c4640;margin:1rem auto;z-index:3;width:min(100%,550px)}
+#tray .plain{margin-left:auto;color:white;font-size:.9rem;min-height:38px}
+#tray .primary{background:white;color:var(--ink);min-height:40px}
+#selection{font-size:.95rem;font-weight:610}
+.settings .field input,.settings select,.comparison select{font-size:1rem;font-family:inherit;color:inherit;background-color:white}
+.settings .field{flex-wrap:nowrap}
+.settings .field input{width:138px}
+.settings .field select{max-width:65%;text-overflow:ellipsis}
+.settings .field>span{font-size:1rem}
+.settings .detailMain{padding-bottom:1.4rem}
+.controls h3{font-size:1.12rem}
+.controls .switch{line-height:1.55}
+.controls p,.controls .field+p{color:var(--soft);font-size:.92rem;line-height:1.6}
+.workhours{margin-top:1.1rem;gap:.9rem}
+.workhours label{flex:1;min-width:0;font-weight:620}
+.workhours input{display:block;width:100%;min-height:46px;appearance:none;border:1px solid #cdd5db;border-radius:10px;background:white;padding:.5rem .8rem;margin:.4rem 0 .8rem;font-size:1rem}
+.timesPreview{padding:.84rem .9rem;margin-top:.8rem;color:#235449;background:#eaf5f1;border-radius:12px;font-size:.89rem;flex-wrap:wrap}
+.timesPreview b{font-weight:700;display:block;font-size:1.2rem}
+.weekgrid button{border:1px solid #e2e9ed;min-height:37px;font-size:.9rem;min-width:104px}
+.planBox{border-block:1px solid var(--rule);margin-top:1rem}
+.planBox h3{margin-top:1rem}
+.planBox .planNote{line-height:1.52}
+dialog.comparison{width:min(930px,calc(100% - 32px))}
+.comparison .detailMain{padding-block:.52rem .9rem}
+.compareWrap{overflow:auto;max-width:100%;scrollbar-color:#a5b0bc transparent}
+.compareTable{border-spacing:0;min-width:100%;font-size:.94rem;text-align:center;line-height:1.45}
+.compareTable :is(td,th){min-width:159px;border-top:1px solid var(--rule);padding:.72rem .62rem;vertical-align:middle}
+.compareTable thead th{background:#eaf0f4}
+.compareTable th:first-child{min-width:112px;width:112px;text-align:left;color:var(--soft);background:#f6f8fa;position:sticky;left:0;font-size:.9rem;z-index:1;padding-left:1rem}
+.compareTable td{border-right:1px solid #edf1f3}
+.compareTable td small,.compareTable td span{display:block;font-size:.875rem}
+.compareTable small{color:var(--soft);margin:.18rem auto;max-width:160px;overflow-wrap:anywhere}
+.compareTable sup{color:var(--red);font-size:.75rem}
+.compareTable strong{font-size:1.1rem;color:var(--red)}
+@media(max-width:700px){
+ nav{gap:.7rem}
+ .toolbar{gap:.4rem;margin:1.15rem 0 .6rem}
+ .tools{gap:.42rem}
+ .tools button{font-size:.9rem;padding:.45rem .76rem;gap:.38rem;min-height:41px}
+ #airlines{gap:.4rem;margin-right:-16px;padding-right:16px;scrollbar-width:none}
+ #airlines button{font-size:.89rem;padding:.36rem .84rem;min-height:37px}
+ .lineplan{margin-top:.15rem}
+ .lineplan .plain{font-size:.855rem}
+ .results{font-size:.875rem}
+ .scope#scope{font-size:.84rem}
+ .workline{margin:.2rem 0 .7rem;gap:.4rem}
+ .workline span{font-size:.82rem;padding:.18rem .43rem}
+ .ticket .when{gap:.25rem}
+ .ticket .when>span{font-size:.8rem}
+ .ticket .pick{font-size:.85rem;gap:.3rem}
+ .weekgrid button{flex:1;min-width:92px;padding:.25rem;font-size:.845rem}
+ .sheet.settings .field>span{font-size:.94rem}
+ .comparison.sheet{width:100%}
+ .compareTable :is(td,th){min-width:131px;font-size:.89rem;padding:.66rem .42rem}
+ .compareTable th:first-child{min-width:81px;width:81px;font-size:.85rem;padding-left:.64rem}
+ .compareTable td span,.compareTable td small{font-size:.815rem}
+ .compareTable .secondary{font-size:.88rem}
+ .compareTable strong{font-size:1rem}
+ #tray{gap:.7rem;padding:.6rem .7rem}
+ #tray .primary{padding:.45rem .78rem;font-size:.9rem}
+}
+@media(max-width:480px){
+ nav{gap:.35rem}
+ nav .plain{font-size:.865rem;gap:.23rem}
+ nav .plain svg{width:16px;height:16px}
+ .brand{font-size:1.15rem;gap:.35rem}
+ .brandIcon{width:30px;height:30px}
+ #share{padding-inline:.65rem}
+ #share svg{display:none}
+ .toolbar h2{font-size:1.14rem}
+ .tools button{font-size:.865rem;padding-inline:.64rem}
+ .tools #work svg{display:none}
+ .sorts button{padding-inline:.68rem}
+ .timesPreview{gap:.4rem;font-size:.835rem}
+ .count{font-size:.77rem;min-width:1.1rem;height:1.1rem}
+ .when>span{letter-spacing:-.02em}
+ .settings .field select{max-width:60%}
+ .ticket .when{padding-inline:13px}
+}
+@media(max-width:390px){
+ nav #compare svg{display:none}
+ #airlines{margin-right:-10px;padding-right:10px}
+ .tools button{font-size:.82rem;padding-inline:.5rem;gap:.22rem}
+ .tools #filters svg{display:none}
+ .sorts button{padding-inline:.55rem}
+ .ticket .when>span,.pick{font-size:.76rem}
+ .ticket .when{padding-inline:.66rem}
+ .ticket .pick{font-size:.8rem}
+ .compareTable :is(td,th){min-width:117px}
+ .compareTable th:first-child{min-width:77px}
+ #tray{gap:.48rem}
+ #selection,#tray .primary{font-size:.855rem}
+}
+@media(max-width:350px){
+ nav .plain svg{display:none}
+ .summary{font-size:.8rem}
+ .sorts button{padding-inline:.28rem}
+ .lineplan .plain{font-size:.8rem}
+ .when>span{max-width:63%}
+ .timesPreview{font-size:.79rem}
+}

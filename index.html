@@ -11,14 +11,17 @@
 <meta property="og:description" content="兩程直航、排除聯營。一眼比較連稅來回價、起降時間同班號。">
 <meta property="og:image" content="https://heymian-dotcom.github.io/haneda-flights/fuji.webp">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=2">
 <script defer src="./fares.js"></script>
-<script defer src="./app.js"></script>
+<script defer src="./schedule.js"></script>
+<script defer src="./planner.js?v=2"></script>
+<script defer src="./app.js?v=2"></script>
 </head>
 <body>
 <header><div class="wide nav">
  <div class="brand"><i class="brandIcon" aria-hidden="true"></i>羽田便</div>
  <nav aria-label="我的航班">
+  <button id="compare" class="plain">比較</button>
   <button id="favorites" class="plain" aria-pressed="false">收藏</button>
   <button id="share" class="plain">分享</button>
  </nav>
@@ -33,24 +36,33 @@
   </div>
  </div>
  <section aria-labelledby="title">
-  <div class="toolbar"><h2 id="title">推薦航班</h2><button id="refresh" class="secondary">重新載入</button></div>
+  <div class="toolbar">
+   <h2 id="title">推薦航班</h2>
+   <div class="tools">
+    <button id="work" class="secondary">返工 / WFH</button>
+    <button id="filters" class="primary">篩選</button>
+   </div>
+  </div>
+  <div id="airlines" role="group" aria-label="按營運航空公司篩選"></div>
+  <div class="lineplan"><button id="quick" class="plain"></button><button id="clear" class="plain" hidden>清除篩選</button></div>
   <div class="sortline">
    <div class="sorts" role="group" aria-label="排列次序">
     <button data-sort="price" aria-pressed="true">最低價</button>
     <button data-sort="work" aria-pressed="false">最慳假</button>
     <button data-sort="days" aria-pressed="false">約十日</button>
    </div>
-   <span class="micro" id="count" aria-live="polite"></span>
+   <div class="results"><span id="count" aria-live="polite"></span><button id="refresh" aria-label="重新載入已發佈票價" title="重新載入"></button></div>
   </div>
   <p class="scope" id="scope">正在載入航班…</p>
   <div id="tickets"></div>
+  <div id="tray" hidden><span id="selection"></span><button id="drop" class="plain">清除</button><button id="openCompare" class="primary">比較航班</button></div>
   <noscript>請開啟 JavaScript 查看航班及票價。</noscript>
  </section>
  <details class="scope">
   <summary>票價、班號同工作日點計？</summary>
-  <p>只比較已查日期中，Skyscanner 直航結果同 TeaFlight Saver 售票頁相符嘅來回票。每次按最低價排序，核對票價及稅費，並用 FlightConnections 當日嘅<a href="https://www.flightconnections.com/flights-from-hkg-to-hnd" target="_blank" rel="noopener noreferrer">去程</a>及<a href="https://www.flightconnections.com/flights-from-hnd-to-hkg" target="_blank" rel="noopener noreferrer">回程班表</a>對照營運航司、班號同時間。排除聯營、分開出票及轉機。</p>
+  <p>「售票頁」代表 Skyscanner 直航結果同 TeaFlight Saver 售票頁相符嘅來回票。每次按最低價排序，核對票價及稅費，並用 FlightConnections 當日嘅<a href="https://www.flightconnections.com/flights-from-hkg-to-hnd" target="_blank" rel="noopener noreferrer">去程</a>及<a href="https://www.flightconnections.com/flights-from-hnd-to-hkg" target="_blank" rel="noopener noreferrer">回程班表</a>對照營運航司、班號同時間。排除聯營、分開出票及轉機。</p><p>「比價網」指 Skyscanner 顯示嘅來回連稅參考價，未經售票頁覆核。「班表」只供比較已查日子嘅營運班次，未確認可合併出票、售價或餘位。</p>
   <p>查價時間以香港時間計。15 分鐘後標為上次報價，48 小時後退出推薦。每日約 08:17、14:17 同 20:17 嘗試更新，實際以每張票嘅查價時間為準。重新載入只會讀取最新發佈嘅報價。未覆蓋所有日期或航空公司官網，實際售價及餘位以訂票前確認為準。</p>
-  <p>起降時間均為當地時間，+1 即翌日。行程由出發計至實際抵港日，首尾都計。工作日按香港星期一至五扣除<a href="https://www.gov.hk/tc/about/abouthk/holiday/" target="_blank" rel="noopener noreferrer">公眾假期</a>，實際請假日數視乎個人安排。收藏只會留喺呢部裝置。</p>
+  <p>起降時間均為當地時間，+1 即翌日。行程由出發計至實際抵港日，首尾都計。工作日按香港星期一至五扣除<a href="https://www.gov.hk/tc/about/abouthk/holiday/" target="_blank" rel="noopener noreferrer">公眾假期</a>，實際請假日數按你嘅返工同 WFH 設定計算。紅眼指跨午夜抵達，或當地 06:00 前起飛。收藏、比較清單同返工設定只留喺呢部裝置。</p>
  </details>
 </main>
 <dialog class="sheet" id="dialog" aria-labelledby="dialogTitle"></dialog>
