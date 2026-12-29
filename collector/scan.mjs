@@ -43,17 +43,15 @@ export function priorities(dates,archive){
 export function outsideHours(calendar,date,op,time,now=Date.now()){
  if(!time)return false
  return date.split("/").some((day,i)=>{
-   const from=time[i*2],to=time[i*2+1]
-   if(!from&&!to)return false
    const observed=calendar.find(d=>d.date===day&&d.i===i&&d.checked<=now&&now-d.checked<900000)
    const trips=observed?.rows.filter(l=>l.op===op&&l.date===day)
-   return !!trips?.length&&!trips.some(l=>globalThis.hanedaTimes.within(l.dep,from)&&globalThis.hanedaTimes.within(l.arr,to))
+   return !!trips?.length&&!trips.some(l=>globalThis.hanedaTimes.legFits(l,i,time))
  })
 }
 export async function scan(browser,dates,existing,report=()=>{},options={}){
  if(!validPairs(dates))throw Error("Invalid date set")
  const {time}=options
- if(time!==undefined&&(!globalThis.hanedaTimes.valid(time)||dates.length!==1))throw Error("Invalid clock ranges")
+ if(!globalThis.hanedaTimes.validSearch(time,dates))throw Error("Invalid clock ranges")
  const calendar=[...existing],sales=[]
  const opened=Date.now(),retried=new Set()
  const groups=priorities(dates,options.archive??previous()),rows=groups.flat()
@@ -142,7 +140,7 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
      progress()
      // Bound any extra wait. Normal fare comparisons still start while
      // an unresponsive calendar is loading.
-     await Promise.race([schedules[0],pause(9000,undefined,{ref:false})])
+     await Promise.race([Promise.all(schedules),pause(9000,undefined,{ref:false})])
      for(const row of rows)row.phase=outsideHours(calendar,row.date,row.op,time)?"window":"waiting"
      progress()
    }

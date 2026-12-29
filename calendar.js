@@ -33,29 +33,52 @@ globalThis.hanedaCalendar=(()=>{
     });
   }
 
-  function mount(root,{today,change,describe}){
+  // Taps toggle individual dates. A drag adds a whole block without
+  // filling the gaps between entirely separate selections.
+  function changeDays(selected,a,b=a){
+    const result=new Set(selected);
+    if(a===b&&result.has(a))result.delete(a);
+    else{
+      const first=a<b?a:b,last=a<b?b:a;
+      for(let d=first;d<=last;d=add(d,1))result.add(d);
+    }
+    return [...result].sort();
+  }
+  function mount(root,{today,change,describe,onDays}){
     const find=id=>root.querySelector("#"+id);
     const grid=find("months"),prev=find("prevMonth"),next=find("nextMonth");
     const help=find("rangeHelp"),clear=find("clearRange");
     const narrow=window.matchMedia("(max-width: 760px)");
     let asOf,bounds,start="",end="",page,focusDay,days=[];
-    let pointer=null,edgeTimer,edge=0;
+    let pointer=null,edgeTimer,edge=0,required=null;
     const count=()=>narrow.matches?1:2;
     const minPage=()=>month(bounds.min);
     // Avoid pages consisting entirely of unavailable days. Once a departure
     // is chosen its return can be up to 34 nights beyond the departure limit.
     function maxPage(){
+      if(required)return month(bounds.lastEnd,1-count());
       if(pointer||selected())return month(add(pointer?.anchor||start,34),1-count());
       const last=month(bounds.lastStart);
       return end&&month(end,1-count())>last?month(end,1-count()):last;
     }
     const validStart=d=>d>=bounds.min&&d<=bounds.lastStart;
     const selected=()=>start&&!end;
-    const selectable=d=>selected()&&d>start?d<=add(start,34):validStart(d);
+    const selectable=d=>required?d>=bounds.min&&d<=bounds.lastEnd:selected()&&d>start?d<=add(start,34):validStart(d);
     const inside=(a,b,d)=>d===a||!!b&&d>a&&d<=b;
     const cell=d=>days.find(el=>el.dataset.day===d);
     const setText=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
+    function markDates(list){
+      const chosen=new Set(list);
+      for(const el of days){
+        const d=el.dataset.day,picked=chosen.has(d);
+        el.classList.toggle("firstDay",picked&&!chosen.has(add(d,-1)));
+        el.classList.toggle("lastDay",picked&&!chosen.has(add(d,1)));
+        el.classList.toggle("inRange",picked);
+        el.classList.toggle("mustDay",picked);
+      }
+    }
     function display(a=start,b=end){
+      if(required){markDates(required);return;}
       setText(find("goLabel"),a?label(a):"揀出發日");
       setText(find("backLabel"),b?label(b):"揀回程日");
       describe(a,b);
@@ -73,13 +96,13 @@ globalThis.hanedaCalendar=(()=>{
       if(page>maxPage()){render();return;}
       prev.disabled=page<=minPage();next.disabled=page>=maxPage();
       display();
-      clear.disabled=!start;
-      setText(help,selected()?"揀回程日，最多相隔 34 晚":"按住出發日拉到回程日，或點兩日");
+      clear.disabled=required?!required.length:!start;
+      setText(help,required?"可揀多日，亦可拖拉連選":selected()?"揀回程日，最多相隔 34 晚":"按住出發日拉到回程日，或點兩日");
       // Keep one tab stop. The other dates are reachable with arrow keys.
       if(!cell(focusDay)||!selectable(focusDay))focusDay=days.find(el=>selectable(el.dataset.day))?.dataset.day;
       for(const el of days){
         const d=el.dataset.day;
-        el.setAttribute("aria-pressed",String(inside(start,end,d)));
+        el.setAttribute("aria-pressed",String(required?required.includes(d):inside(start,end,d)));
         el.setAttribute("aria-disabled",String(!selectable(d)));
         el.tabIndex=d===focusDay?0:-1;
       }
@@ -93,7 +116,7 @@ globalThis.hanedaCalendar=(()=>{
         const cells=monthDays(first,compact).map(d=>{
           if(!d)return '<span class="pad"></span>';
           const other=d.slice(0,7)!==first.slice(0,7);
-          const n=Number(d.slice(8)),number=other&&n===1?Number(d.slice(5,7))+"/1":n;
+          const n=Number(d.slice(8)),number=other&&(required||n===1)?Number(d.slice(5,7))+"/"+n:n;
           return '<button type="button" class="day'+(other?" adjacent":"")+'" data-day="'+d+'" aria-label="'+d.slice(0,4)+'年'+label(d)+'"><span>'+number+'</span></button>';
         }).join("");
         return '<div class="month" role="group" aria-label="'+heading+'"><h3>'+heading+'</h3><div class="weekdays" aria-hidden="true">'+head+'</div><div class="dates">'+cells+'</div></div>';
@@ -101,7 +124,8 @@ globalThis.hanedaCalendar=(()=>{
       days=[...grid.querySelectorAll("[data-day]")];
       if(pointer){
         for(const el of days)el.tabIndex=-1;
-        display(...pointer.preview);
+        if(required)markDates(changeDays(required,pointer.anchor,pointer.day));
+        else display(...pointer.preview);
       }else sync();
     }
     function stopEdge(){
@@ -118,9 +142,25 @@ globalThis.hanedaCalendar=(()=>{
     function set(a,b){
       if(pointer)cancel();
       asOf=today();bounds=limits(asOf);
+      required=null;root.setAttribute("aria-label","來回日期");
       start=a;end=b;focusDay=start||bounds.min;
       page=month(focusDay);
       render();
+    }
+    function setDays(values,initial){
+      if(pointer)cancel();
+      asOf=today();bounds=limits(asOf);
+      required=[...values].sort();start=end="";
+      focusDay=required[0]||initial||bounds.min;
+      page=month(focusDay);
+      root.classList.remove("waiting");
+      root.setAttribute("aria-label","必須喺東京嘅日子");
+      render();
+    }
+    function commitDays(values,focus){
+      required=values;
+      focusDay=focus||focusDay;
+      sync();onDays([...required]);
     }
     function commit(pair,focus){
       if(!pair){sync();return;}
@@ -136,7 +176,7 @@ globalThis.hanedaCalendar=(()=>{
     prev.onclick=()=>movePage(-1);
     next.onclick=()=>movePage(1);
     clear.onclick=()=>{
-      commit(["",""]);
+      if(required)commitDays([]);else commit(["",""]);
       cell(focusDay)?.focus({preventScroll:true});
     };
     narrow.addEventListener("change",()=>{
@@ -148,6 +188,12 @@ globalThis.hanedaCalendar=(()=>{
     function preview(d){
       if(d===pointer.day)return;
       pointer.day=d;
+      if(required){
+        const list=selectable(d)?changeDays(required,pointer.anchor,d):required;
+        markDates(list);
+        setText(help,"放手確認 · 共 "+list.length+" 日");
+        return;
+      }
       const pair=dragRange(pointer.anchor,d,bounds);
       if(!pair){
         pointer.preview=[pointer.anchor,""];
@@ -169,7 +215,7 @@ globalThis.hanedaCalendar=(()=>{
         edge=0;
         if(!pointer)return;
         page=month(page,dir);render();
-        const first=days.find(el=>dragRange(pointer.anchor,el.dataset.day,bounds));
+        const first=days.find(el=>required?selectable(el.dataset.day):dragRange(pointer.anchor,el.dataset.day,bounds));
         if(first)preview(first.dataset.day);
       },530);
     }
@@ -213,6 +259,11 @@ globalThis.hanedaCalendar=(()=>{
       stopEdge();pointer=null;
       grid.classList.remove("dragging");
       if(!d){sync();return;}
+      if(required){
+        if(selectable(d))commitDays(changeDays(required,anchor,d),d);
+        else sync();
+        return;
+      }
       const pair=drag||d!==anchor?dragRange(anchor,d,bounds):tapRange(start,end,d,bounds);
       if(pair)commit(pair,d);
       else{
@@ -228,7 +279,9 @@ globalThis.hanedaCalendar=(()=>{
     // detail zero comes from the keyboard or assistive technology.
     grid.onclick=e=>{
       const d=e.target.closest("[data-day]")?.dataset.day;
-      if(!e.detail&&d&&selectable(d))commit(tapRange(start,end,d,bounds),d);
+      if(e.detail||!d||!selectable(d))return;
+      if(required)commitDays(changeDays(required,d),d);
+      else commit(tapRange(start,end,d,bounds),d);
     };
     grid.onkeydown=e=>{
       const d=e.target.closest("[data-day]")?.dataset.day;
@@ -241,13 +294,18 @@ globalThis.hanedaCalendar=(()=>{
         dest=clamp(add(first,Number(d.slice(8))-1),first,add(month(first,1),-1));
       }else return;
       e.preventDefault();
-      focusDay=clamp(dest,bounds.min,selected()?add(start,34):bounds.lastStart);
+      focusDay=clamp(dest,bounds.min,required?bounds.lastEnd:selected()?add(start,34):bounds.lastStart);
       if(!cell(focusDay)){page=month(focusDay);render();}
       else sync();
       cell(focusDay)?.focus();
       if(selected()&&focusDay>start)display(start,focusDay);
     };
-    return {set,update(a,b){if(today()!==asOf||a!==start||b!==end)set(a,b);},
+    return {set,setDays,remove(day){
+      if(required)commitDays(required.filter(d=>d!==day));
+    },update(a,b){
+      if(required){if(today()!==asOf)setDays(required,focusDay);}
+      else if(today()!==asOf||a!==start||b!==end)set(a,b);
+    },
       focus(){cell(focusDay)?.focus({preventScroll:true});},cancel};
   }
   // Dragging a fresh span selects a normal interval. Moving one handle past
@@ -305,5 +363,5 @@ globalThis.hanedaCalendar=(()=>{
     };
     return sync;
   }
-  return Object.freeze({limits,dragRange,tapRange,monthDays,mount,quarter,timeRail});
+  return Object.freeze({limits,dragRange,tapRange,monthDays,changeDays,mount,quarter,timeRail});
 })();

@@ -823,3 +823,64 @@ main.wide{padding-top:1.1rem}
  .deal:first-child:not(.earlier) .dealPrice{font-size:1.82rem}
  .dealDates{font-size:1.06rem}
 }
+
+/* A flexible stay uses the same calendar as an exact round trip. */
+.tripModes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:#eff3f6;padding:4px;border-radius:13px;margin:0 auto 1rem;max-width:32rem}
+.tripModes button{border-radius:10px;min-height:41px;color:var(--soft);font-weight:570}
+.tripModes button[aria-pressed=true]{background:white;color:var(--red);font-weight:700;box-shadow:0 1px 5px #1727381f}
+.tripModes button:focus-visible{outline-offset:0}
+.visitHeading,.visitReset,.travelBuffer,#visitSearch{display:flex;align-items:center;gap:.5rem;justify-content:space-between}
+.visitHeading{font-size:.95rem;margin-bottom:.35rem}
+#visitCount,.travelBuffer small,.visitReset small{color:var(--soft);font-size:.86rem;font-weight:460}
+#visitChips{display:flex;flex-wrap:wrap;gap:.4rem;max-height:85px;overflow:auto;padding:4px;margin:-4px;scrollbar-width:thin}
+#visitChips:empty{display:none}
+#visitChips button{font-size:.89rem;color:#962f2a;background:var(--pink);border-radius:1.4rem;min-height:35px;padding:.32rem .66rem;gap:.38rem;flex:none}
+#visitChips button:hover{box-shadow:inset 0 0 0 1px #c77870}
+#visitChips button:focus-visible{outline-offset:0}
+#visitSummary:not([hidden])+#datePicker .day.adjacent{font-size:.76rem}
+.day.mustDay span{color:white;background:var(--pin)}
+#visitHours{margin:.48rem 0 0;border-bottom:1px solid var(--rule)}
+#visitHours summary{padding:.57rem 0;min-height:46px;flex-wrap:wrap;gap:.25rem .7rem}
+#eventTimes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:2.4rem}
+.visitRow{align-content:start}
+.visitRow>span:first-child{min-width:4.36rem;white-space:nowrap}
+.visitRow>span:nth-child(3){text-align:center}
+.visitReset button,#visitMore{min-height:38px;font-size:.88rem;padding:.2rem 0}
+.travelBuffer{justify-content:flex-start;cursor:pointer;font-size:.94rem;font-weight:600;gap:.62rem;min-height:46px;margin:.38rem 0}
+.travelBuffer small{margin-left:.8rem}
+.travelBuffer input{appearance:auto;accent-color:var(--green);width:19px;height:19px;margin:0;flex:none}
+.airportLimits{display:flex;flex-wrap:wrap;justify-content:center;column-gap:1rem;color:#185b4e;background:#edf7f3;font-size:.91rem;font-weight:580;padding:.6rem .45rem;border-radius:9px;line-height:1.58}
+.airportLimits span{white-space:nowrap}
+#tripForm #tripHint:empty{display:none}
+#tripSelection span{overflow-wrap:anywhere}
+#visitSearch{margin:-.28rem 0 .86rem;color:var(--soft);background:#fff;border:1px solid var(--rule);border-radius:11px;padding:.48rem .9rem;font-size:.88rem}
+#visitCoverage{line-height:1.55;font-size:inherit;text-wrap:pretty}
+#visitCoverage span{display:block;color:var(--ink);font-weight:570}
+.stayProof{font-size:.84rem;line-height:1.5;color:var(--note);font-weight:530;white-space:normal;margin:-.35rem 0 .58rem}
+@media(min-width:761px){
+ #proposals[data-count="1"] .stayProof{grid-column:2;grid-row:3;margin:.18rem 0 0}
+}
+@media(max-width:760px){
+ .tripModes{margin-bottom:.84rem}
+ #eventTimes{grid-template-columns:minmax(0,1fr)}
+ .travelBuffer{margin:.66rem 0}
+ .travelBuffer small{display:block;margin:.1rem 0 0;font-size:.83rem}
+ #visitHours summary{position:relative;padding-right:1.32rem}
+ #visitHours summary:after{position:absolute;right:3px;top:45%}
+ #visitHours summary small{font-size:.81rem}
+ #visitSearch{flex-wrap:wrap;gap:0 .7rem;padding:.6rem .85rem}
+ #visitCoverage{font-size:.83rem}
+ .airportLimits{font-size:.85rem;column-gap:.78rem}
+ #tripForm:has(#visitSummary:not([hidden])){scroll-margin-top:.45rem}
+ #visitSummary:not([hidden])~#clockControl{margin-top:.56rem}
+ #visitSummary:not([hidden])~.tripActions{margin-top:.58rem}
+}
+@media(max-width:385px){
+ .tripModes button{font-size:.87rem}
+ .visitHeading{font-size:.87rem}
+ #visitCount,.travelBuffer small,.visitReset small{font-size:.8rem}
+ .visitWeek{display:none}
+ #visitChips button{padding-inline:.72rem}
+ .airportLimits{column-gap:.54rem}
+ #visitSummary:not([hidden])+#datePicker .day.adjacent{font-size:.72rem;letter-spacing:-.03em}
+}

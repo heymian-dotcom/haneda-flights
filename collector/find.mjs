@@ -351,7 +351,7 @@ const labels={CX:"Cathay Pacific",UO:"HK Express",JL:"Japan Airlines",NH:"ANA (A
 // A matching time by itself is never proof of the operator. The expanded
 // itinerary, the supplier ticket and both flight numbers still have to agree.
 export function carrierOptions(list,d,op,calendar=[],now=Date.now(),time){
- const same=list.filter(x=>x.operators.length===2&&x.operators.every(v=>v===op)&&globalThis.hanedaTimes.fits(x.times,time))
+ const same=list.filter(x=>x.operators.length===2&&x.operators.every(v=>v===op)&&globalThis.hanedaTimes.fits(x.times,time,d))
  const days=[d.depart,d.back].map((date,i)=>calendar.find(day=>day.i===i&&day.date===date&&
    day.checked<=now&&now-day.checked<86400000)?.rows.filter(leg=>leg.op===op))
  if(!days.every(rows=>rows?.length))return same

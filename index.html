@@ -12,14 +12,15 @@
 <meta property="og:image" content="https://heymian-dotcom.github.io/haneda-flights/fuji.webp">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="preconnect" href="https://haneda-live-fares.naoiyuki.chatgpt.site" crossorigin>
-<link rel="stylesheet" href="./style.css?v=18">
-<script defer src="./fares.js?v=18"></script>
-<script defer src="./schedule.js?v=18"></script>
-<script defer src="./planner.js?v=18"></script>
-<script defer src="./times.js?v=18"></script>
-<script defer src="./calendar.js?v=18"></script>
-<script defer src="./live.js?v=18"></script>
-<script defer src="./app.js?v=18"></script>
+<link rel="stylesheet" href="./style.css?v=19">
+<script defer src="./fares.js?v=19"></script>
+<script defer src="./schedule.js?v=19"></script>
+<script defer src="./planner.js?v=19"></script>
+<script defer src="./times.js?v=19"></script>
+<script defer src="./tokyo.js?v=19"></script>
+<script defer src="./calendar.js?v=19"></script>
+<script defer src="./live.js?v=19"></script>
+<script defer src="./app.js?v=19"></script>
 </head>
 <body>
 <header><div class="wide nav">
@@ -45,6 +46,10 @@
     <button class="primary" id="refresh">即時查四間</button>
   </div>
   <div id="tripSelection" hidden></div>
+  <div id="visitSearch" hidden>
+   <p id="visitCoverage"></p>
+   <button type="button" id="visitMore" class="textBtn" hidden>再比其他日子</button>
+  </div>
   <div id="runStatus" hidden>
     <div class="runLine"><p id="runText" role="status" aria-live="polite"></p><span id="elapsed"></span></div>
     <div id="meter"><i id="barFill"></i></div>
@@ -67,6 +72,14 @@
   <form id="tripForm" aria-label="自訂日期同時間" hidden>
     <input type="hidden" id="departDay" name="depart">
     <input type="hidden" id="returnDay" name="back">
+    <div class="tripModes" role="group" aria-label="揀日期方式">
+     <button type="button" id="fixedMode" aria-pressed="true">指定來回日期</button>
+     <button type="button" id="visitMode" aria-pressed="false">必須喺東京</button>
+    </div>
+    <div id="visitSummary" hidden>
+     <div class="visitHeading"><b>要喺東京嘅日子</b><span id="visitCount" aria-live="polite"></span></div>
+     <div id="visitChips"></div>
+    </div>
     <div id="datePicker" role="group" aria-label="來回日期" aria-describedby="rangeHelp">
      <div class="rangeSummary">
       <div><span>香港出發</span><strong id="goLabel"></strong></div>
@@ -79,6 +92,15 @@
       <div id="months"></div>
       <button type="button" id="nextMonth" aria-label="下一個月"></button>
      </div>
+    </div>
+    <div id="visitControls" hidden>
+     <details id="visitHours">
+      <summary>留喺東京嘅時段 <small id="visitHoursLabel">全日 · 日本時間</small></summary>
+      <div id="eventTimes"></div>
+      <div class="visitReset"><small>結束早過開始就當翌日。</small><button type="button" id="allDay" class="textBtn">全部改全日</button></div>
+     </details>
+     <label class="travelBuffer"><input id="visitBuffer" type="checkbox" checked><span>預留機場交通時間<small>落機後 90 分鐘 · 回程起飛前 3 小時</small></span></label>
+     <div class="airportLimits" id="airportLimits" hidden></div>
     </div>
     <p id="tripHint"></p>
     <details id="clockControl">
@@ -130,7 +152,8 @@
   <summary>票價、班號同工作日點計？</summary>
   <p>「售票頁」代表 Skyscanner 直航結果同 TeaFlight Saver 售票頁相符嘅來回票。每次按最低價排序，核對票價及稅費，並用 FlightConnections 當日嘅<a href="https://www.flightconnections.com/flights-from-hkg-to-hnd" target="_blank" rel="noopener noreferrer">去程</a>及<a href="https://www.flightconnections.com/flights-from-hnd-to-hkg" target="_blank" rel="noopener noreferrer">回程班表</a>對照營運航司、班號同時間。排除聯營、分開出票及轉機。</p><p>「比價網」指 Skyscanner 顯示嘅來回連稅參考價，未經售票頁覆核。「班表」只供比較已查日子嘅營運班次，未確認可合併出票、售價或餘位。</p>
   <p>查價時間以香港時間計。15 分鐘後標為上次報價，48 小時後退出推薦。每日約 08:17、14:17 同 20:17 喺後台查快運、國泰、日航同 ANA，GitHub 排隊有機會延遲。唔使開住網頁。首頁按最近一輪核到嘅價同之後嘅新報價做推薦，保留每張票原本嘅查價時間。如果某輪核唔到價，會列明原因，之前核實嘅價會標為上次報價。撳「即時查四間」會另查一輪，同組查詢進行中就會共用進度。冇指定日期時，按目前行程揀最多兩組日子，各查每間航司按價排序嘅第一個合資格選項。只推薦對到售票頁、稅費同兩程班表嘅選擇。更新期間，上次報價同新報價會分開標示。查價需要幾分鐘，瀏覽器服務休眠或遇到驗證時可能無法完成。未覆蓋所有日期或航空公司官網，實際售價及餘位以訂票前確認為準。</p>
-  <p>起降時間均為當地時間，+1 即翌日。行程由出發計至實際抵港日，首尾都計。工作日按香港星期一至五扣除<a href="https://www.gov.hk/tc/about/abouthk/holiday/" target="_blank" rel="noopener noreferrer">公眾假期</a>，實際請假日數按你嘅返工同 WFH 設定計算。紅眼指跨午夜抵達，或當地 06:00 前起飛。收藏、比較清單同返工設定只留喺呢部裝置。查價只提交來回日期同你指定嘅機場時段。呢部機同伺服器會保留同日航班嘅最近報價，最多 48 小時。</p>
+  <p>喺「自訂日期同時間」揀「必須喺東京」，可以揀一日或幾個唔連續嘅日子。預設全日留喺東京，亦可逐日改時段。只計一趟來回，按羽田實際預定抵達日期同時間、回程起飛日期同時間核對。預設另留 90 分鐘入境同出市區、3 小時去機場同辦手續，可以取消預留。請按目的地同活動時間自行預鬆交通同延誤。每輪最多查兩組來回，按相符報價同附近嘅日子配搭，亦可以再比其他日子。</p>
+  <p>起降時間均為當地時間，+1 即翌日。行程由出發計至實際抵港日，首尾都計。工作日按香港星期一至五扣除<a href="https://www.gov.hk/tc/about/abouthk/holiday/" target="_blank" rel="noopener noreferrer">公眾假期</a>，實際請假日數按你嘅返工同 WFH 設定計算。紅眼指跨午夜抵達，或當地 06:00 前起飛。收藏、比較清單同返工設定只留喺呢部裝置。查價只提交候選來回日期同機場時限，唔會上載活動清單。呢部機同伺服器會保留同日航班嘅最近報價，最多 48 小時。</p>
  </details>
 </main>
 <dialog class="sheet" id="dialog" aria-labelledby="dialogTitle"></dialog>

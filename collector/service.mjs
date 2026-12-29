@@ -21,7 +21,7 @@ const call=async(path,dates,time)=>{
 }
 export async function service(dates,until,options={}){
  const {time}=options
- if(!validPairs(dates)||time!==undefined&&(!globalThis.hanedaTimes.valid(time)||dates.length!==1))throw Error("dates")
+ if(!validPairs(dates)||!globalThis.hanedaTimes.validSearch(time,dates))throw Error("dates")
  const send=options.call||call,pause=options.wait||wait
  let ticket,requested
  const start=Date.now()

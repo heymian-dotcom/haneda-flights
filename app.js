@@ -90,10 +90,10 @@
   const live=window.liveFares;
   // Keep an explicit date/time comparison local to its view. It must not
   // replace a lower unrestricted price when the user switches back.
-  const clockRanges=globalThis.hanedaTimes;
+  const clockRanges=globalThis.hanedaTimes,T=globalThis.hanedaTokyo;
   let trip=null,tripPrices=[],revision=0;
   const todayHK=()=>hk(Date.now()).slice(0,10);
-  const forTrip=q=>!trip||(q.legs.map(l=>l.date).join("/")===trip.date&&clockRanges.matches(q.legs,trip.time));
+  const forTrip=q=>!trip||((trip.visit||pair(q)===trip.date)&&clockRanges.matches(q.legs,trip.time));
   const recommended=q=>live.onBoard(q,data.log);
   const original=[...(window.haneda?.quotes||[])];
   function mergePrices(rows,target=original){
@@ -138,9 +138,9 @@
   const verifiedOfficial=q=>q.legs.every(l=>l.date>="2026-10-25"&&l.date<="2027-03-27"&&
     ({CX548:"08:55-13:45",CX542:"16:30-21:15",CX543:"10:10-14:25",CX549:"16:00-20:15",JL26:"15:35-20:25",JL29:"09:35-13:50",JL28:"00:10-05:00",JL27:"23:55-04:10"})[l.number]===l.dep+"-"+l.arr&&
     (l.number!=="JL28"||["2027-01-31","2027-02-28"].includes(l.date))&&(l.number!=="JL27"||["2027-02-05","2027-02-08"].includes(l.date)));
-  const cleanPrices=()=>{
+  const cleanPrices=(includeTrip=true)=>{
     const now=Date.now(),today=hk(now).slice(0,10),map=new Map();
-    const receipts=trip?[...original.filter(forTrip),...tripPrices].sort((a,b)=>a.observedAt-b.observedAt):original;
+    const receipts=includeTrip&&trip?[...original.filter(forTrip),...tripPrices].sort((a,b)=>a.observedAt-b.observedAt):original;
     for(const [group,type] of [[timetable,"table"],[data.offers,"market"],[receipts,"seller"]]){
       for(const row of group){
         const id=key(row);
@@ -177,8 +177,8 @@
     return {...sharedQuote,type:"seller",id,p,days:p.days,op:sharedQuote.legs[0].op,official:verifiedOfficial(sharedQuote)};
   };
   const countFilters=f=>Object.keys(defaults).filter(k=>f[k]!==defaults[k]).length;
-  function matches(q,f){
-    if(!forTrip(q))return false;
+  function matches(q,f,ignoreTrip=false){
+    if(!ignoreTrip&&!forTrip(q))return false;
     const p=q.p,[a,b]=q.legs;
     if(f.op&&q.legs.some(l=>l.op!==f.op)||f.date&&pair(q)!==f.date||f.out&&a.date!==f.out||f.back&&b.date!==f.back)return false;
     if(f.max&&(!q.price||q.price>f.max)||p.leave>f.leave||p.days<f.minDays||f.maxDays&&p.days>f.maxDays)return false;
@@ -239,12 +239,16 @@
   let initiated=0,booting=false,elapseTimer=0,waiting=false;
   let batch=null,liveView=false,busy=false,failure="",queries=[],limitLive=3;
   const currentRows=()=>batch?.rows||[];
-  const liveKey=q=>currentRows().some(r=>r.quote&&key(r.quote)===q.id&&r.quote.observedAt===q.observedAt);
+  const liveKey=q=>trip?.confirmed?.get(q.id)===q.observedAt||
+    currentRows().some(r=>r.quote&&key(r.quote)===q.id&&r.quote.observedAt===q.observedAt);
+  const hasLivePrice=()=>currentRows().some(r=>r.quote&&fresh(r.quote))||
+    !!trip?.visit&&all.some(q=>liveKey(q)&&fresh(q));
   function scoped(){
     if(onlySaved)return all.filter(q=>saved.has(q.id));
     return liveView?all.filter(q=>liveKey(q)&&fresh(q)):all;
   }
   const eligibleDates=()=>{
+    if(trip?.visit)return [...trip.dates];
     if(trip)return [trip.date];
     if(filters.date)return [filters.date];
     if(filters.out&&filters.back)return [filters.out+"/"+filters.back];
@@ -336,6 +340,7 @@
       <span class="dealTop"><span class="dealTag">${tag}</span><span class="dealAir">${names(q)}</span><span class="asOf">${when}</span></span>
       <span class="dealCore"><span class="dealPrice"><small>HK$</small>${cash(q.price)}</span><span class="dealDates">${short(a.date)} <span>–</span> ${short(b.date)}</span></span>
       <span class="dealTrip">${line(a,0)}${line(b,1)}</span>
+      ${trip?.visit?'<span class="stayProof">羽田 · '+short(a.arrive)+' '+a.arr+' 到　'+short(b.date)+' '+b.dep+' 走</span>':""}
       <span class="dealFoot"><span>玩 ${p.days} 日 · <b>請 ${p.leave} 日假</b></span><span class="because">${why}</span></span>
     </button>`;
   }
@@ -398,7 +403,7 @@
     const cards=live.pick(chosen);
     const past=!current.length&&(busy||!recent.length||liveView||!!failure);
     const title=onlySaved?"收藏航班":filters.op?(opName(filters.op)+"精選"):past?"上次核實嘅選擇":"低價推介";
-    $("#pickTitle").textContent=trip?"自訂行程":cards.length?title:"精選來回";
+    $("#pickTitle").textContent=trip?.visit?"東京行程推介":trip?"自訂行程":cards.length?title:"精選來回";
     $("#pickIntro").textContent=past?(busy?"上次連稅價 · 覆核中":"上次連稅價 · 請留意查價時間"):busy&&active.length?"今輪連稅價 · 陸續更新":rules.allowWFH?"來回連稅 · 已計年假同 WFH":"來回連稅 · 已計年假";
     let html=cards.map(({q,tag})=>proposal(q,tag==="已核價"&&past?"上次報價":tag,cards[0].q,false)).join("");
     if(chosen.length&&cards.length<3&&(busy||!liveView)){
@@ -414,6 +419,7 @@
         html=proposal(alternative,"高 $"+cash(alternative.price-filters.max),null,!fresh(alternative));
       }else{
         const msg=busy?"正在核對來回連稅價。第一個符合條件嘅結果會即時出現。":
+          trip?.visit?"暫時未有已核價嘅航班可以配合所有日子同篩選條件。試吓其他來回日子，或者調整時段。":
           trip?"呢組日期同時段暫時未有符合條件嘅已核價航班。可以更改時段或查看查價明細。":countFilters(filters)?"暫時未有符合你條件嘅已核價航班。":"暫時未有近期可核實嘅連稅價。";
         html='<p class="noDeal">'+msg+"</p>";
       }
@@ -454,7 +460,7 @@
     $("#meter").hidden=!busy;
     $("#runMore").hidden=!rows.length;
     $("#history").hidden=!got;
-    $("#history").textContent=liveView?"睇埋過往報價":"只睇今輪結果";
+    $("#history").textContent=liveView?"睇埋過往報價":trip?.visit?"只睇今次新價":"只睇今輪結果";
     $("#runTable").hidden=!rows.length;
     const open=$("#runTable").open;
     $("#runTable").innerHTML=rows.length?'<summary>查價明細</summary>'+rows.map(row=>
@@ -502,6 +508,7 @@
     waiting=false;batch=next;
     const rows=next.rows.filter(r=>r.quote).map(r=>({...r,started:next.started}));
     if(rows.length){
+      if(trip?.visit)for(const {quote} of rows)trip.confirmed.set(key(quote),quote.observedAt);
       if(!trip?.time)live.cache(rows);
       refreshOffers(rows);
     }
@@ -511,7 +518,7 @@
     const messages={time:"請檢查指定時段。",dates:"呢組日期暫時未能查價。",busy:"另一組日期查緊，保留上次核價時間。",cooldown:"啱啱查過，請稍等片刻再試。",expired:"查價逾時，未能核實新價。",invalid:"資料未能核實，未有新價。"};
     return messages[e.message]||"暫時連唔到查價服務，未能核實新價。";
   }
-  const dateSelection=()=>[filters.date,filters.out,filters.back,trip?.date,...trip?.time||[]].join("|");
+  const dateSelection=()=>JSON.stringify([filters.date,filters.out,filters.back,trip?.date,trip?.dates,trip?.time]);
   function leaveSearch(){
     revision++;clearInterval(elapseTimer);
     busy=false;waiting=false;liveView=false;batch=null;failure="";queries=[];
@@ -525,6 +532,11 @@
     const time=trip?.time;
     if(!queries.length||!queries.every(d=>clockRanges.eligible(d,todayHK()))){
       failure="請揀聽日起 90 日內出發，回程最多相隔 34 晚。";render();return;
+    }
+    if(trip?.visit){
+      saveVisit(trip.visit);
+      for(const q of tripPrices)if(queries.includes(pair(q)))trip.confirmed.delete(key(q));
+      for(const d of queries)trip.tried.add(d);
     }
     busy=true;waiting=queued;batch=null;failure="";liveView=true;limitLive=3;
     if(!autoDates&&!resume){beforeCheck=knownPrices();onlySaved=false;selected.clear();}
@@ -555,7 +567,8 @@
     }finally{
       if(!obsolete()){
         busy=false;waiting=false;clearInterval(elapseTimer);
-        if(!currentRows().some(r=>r.quote&&fresh(r.quote)))liveView=false;
+        if(trip?.visit)saveVisit(null);
+        if(!hasLivePrice())liveView=false;
         render();
       }
     }
@@ -585,7 +598,7 @@
     airlineButtons();statusPanel();recommend();explain(filtered);tripPanel();backgroundInfo();
     $("#favorites").innerHTML=icon("heart",18,onlySaved)+'收藏<span class="count">'+(count||"")+'</span>';
     $("#favorites").setAttribute("aria-pressed",String(onlySaved));
-    $("#title").textContent=onlySaved?"收藏航班":filters.op?({UO:"快運",CX:"國泰",JL:"日航",NH:"ANA"})[filters.op]||"航班詳情":liveView?"今輪航班":"全部航班";
+    $("#title").textContent=onlySaved?"收藏航班":filters.op?({UO:"快運",CX:"國泰",JL:"日航",NH:"ANA"})[filters.op]||"航班詳情":liveView?(trip?.visit?"已核價航班":"今輪航班"):"全部航班";
     $("#filters").innerHTML=icon("filter",17)+"篩選"+(active?" ("+active+")":"");
     $("#quick").textContent=rules.start+" – "+rules.finish+" · "+(rules.allowWFH?"每週 1 日 WFH":"不安排 WFH")+" · 最多請假 "+filters.leave+" 日";
     $("#quick").title="更改返工及 WFH";
@@ -603,7 +616,7 @@
       const picks=live.pick(priced);
       const top=picks.map(x=>x.q.id);
       const results=sort==="price"?[...picks.map(x=>x.q),...priced.filter(q=>!top.includes(q.id))]:priced;
-      $("#scope").textContent=priced.length?"只計今輪符合條件嘅售票頁連稅價，已按你嘅返工設定扣假。":"";
+      $("#scope").textContent=priced.length?(trip?.visit?"已核實嘅選擇都涵蓋指定時段。列出今次配對中 15 分鐘內查到嘅連稅價。":"只計今輪符合條件嘅售票頁連稅價，已按你嘅返工設定扣假。"):"";
       html=results.slice(0,limitLive).map(q=>ticket(q,picks.find(x=>x.q.id===q.id)?.tag||"")).join("");
       if(results.length>limitLive)html+='<button class="secondary expand" id="moreLive">再睇 '+(results.length-limitLive)+' 組即時報價</button>';
       if(!results.length){
@@ -637,6 +650,7 @@
   }
   const clockFields=["香港起飛","羽田到埗","羽田起飛","香港到埗"];
   const tripForm=$("#tripForm"),depField=$("#departDay"),retField=$("#returnDay");
+  let visitMode=false,visitDraft={events:[],buffer:true},eventRails=[];
   function describeTrip(a,b){
     const hint=a&&b&&P.add(a,1)===b?"只計跨夜抵港、玩足 3 日嘅航班。":
       !a||!b?"聽日起 90 日內出發，最少玩 3 個曆日。":
@@ -645,14 +659,19 @@
   }
   const calendar=globalThis.hanedaCalendar.mount($("#datePicker"),{
     today:todayHK,describe:describeTrip,
-    change(a,b){depField.value=a;retField.value=b;draft();}
+    change(a,b){depField.value=a;retField.value=b;draft();},
+    onDays(days){
+      const old=new Map(visitDraft.events.map(e=>[e.date,e]));
+      visitDraft.events=days.map(d=>old.get(d)||T.fullDay(d));
+      renderEvents();draft();
+    }
   });
   const clockInput=(i,end)=>'<div class="clockFace"><input type="time" step="60" id="clock'+i+(end?"End":"Start")+
     '" aria-label="'+clockFields[i]+(end?"最遲時間，留空到 23:59":"最早時間，留空由 00:00 起")+'"><span aria-hidden="true"></span></div>';
+  const rail='<div class="timeRail" aria-hidden="true"><i></i><b></b><b></b>'+
+    '<div class="railMarks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>';
   const clockLine=i=>'<div class="clockRow"><span>'+clockFields[i]+'</span>'+
-    clockInput(i,false)+'<span>至</span>'+clockInput(i,true)+
-    '<div class="timeRail" aria-hidden="true"><i></i><b></b><b></b>'+
-    '<div class="railMarks"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div></div>';
+    clockInput(i,false)+'<span>至</span>'+clockInput(i,true)+rail+'</div>';
   $("#timeSets").innerHTML=["去程 · 香港去羽田","回程 · 羽田返香港"].map((title,i)=>
     '<fieldset><legend>'+title+'</legend>'+clockLine(i*2)+clockLine(i*2+1)+'</fieldset>').join("");
   const clocks=Array.from($("#timeSets").querySelectorAll("input"));
@@ -667,17 +686,124 @@
   const readTimes=()=>clockRanges.pack(clocks.map(input=>input.value));
   const presetTimes=()=>{
     const settings=P.rules(rules);
-    const wfh=rules.allowWFH&&depField.value&&!rules.busyWeeks.includes(P.monday(depField.value));
+    const day=visitMode?visitDraft.events[0]?.date:depField.value;
+    const wfh=rules.allowWFH&&day&&!rules.busyWeeks.includes(P.monday(day));
     return [wfh?rules.finish:settings.ready<1440?P.clock(settings.ready):null,settings.cutoff>=0?P.clock(settings.cutoff):null];
   };
+  const stampTokyo=s=>short(s.slice(0,10))+" "+s.slice(11);
+  const boundLabel=time=>["最遲 "+stampTokyo(time.arriveBy)+" 到羽田","最早 "+stampTokyo(time.leaveFrom)+" 起飛"];
+  const pairLabel=dates=>dates.map(d=>d.split("/").map(short).join("–")).join("、");
+  const eventLabel=e=>T.whole(e)?"全日":e.start+"–"+(e.end<e.start?"翌日 ":"")+e.end;
+  function choiceLabel(x){
+    if(!x.visit)return labelDates(x.date)+" · "+tripLabel(x.time);
+    const {events}=x.visit;
+    const days=events.every(T.whole)?events.map(e=>short(e.date)).join("、")+" 全日":
+      events.map(e=>short(e.date)+" "+eventLabel(e)).join("、");
+    return ["必須喺東京",days+"（日本時間）",tripLabel(x.time.clocks)].filter(Boolean).join(" · ");
+  }
+  const copyVisit=v=>({events:v.events.map(({date,start,end})=>({date,start,end})),buffer:v.buffer});
+  const visitTrip=(visit,time,dates)=>({visit:copyVisit(visit),time,dates,tried:new Set(),confirmed:new Map()});
+  let planCache,boardCache;
+  function planVisit(time){
+    // Changing the Tokyo dates may make a previously excluded flight
+    // eligible again. Use the full board when editing another search.
+    const different=trip&&JSON.stringify(trip.time)!==JSON.stringify(time);
+    if(different&&boardCache?.source!==all)boardCache={source:all,offers:cleanPrices(false)};
+    const pool=different?boardCache.offers:all;
+    const signature=JSON.stringify([todayHK(),time,filters,rules,Math.floor(Date.now()/60000)]);
+    if(planCache?.pool===pool&&planCache.signature===signature)return planCache.dates;
+    const f={...filters,date:"",out:"",back:""};
+    const offers=pool.filter(q=>q.type==="seller"&&matches(q,f,true)&&!q.previousFlight&&Date.now()-q.observedAt<2*day);
+    const dates=T.candidates({today:todayHK(),time,filters:f,rules,holidays:window.haneda?.holidays,offers});
+    planCache={signature,pool,dates};
+    return dates;
+  }
+  function renderEvents(){
+    const {events,buffer}=visitDraft;
+    $("#visitBuffer").checked=buffer;
+    $("#visitCount").textContent=events.length?"已揀 "+events.length+" 日":"可以揀一日或多日";
+    $("#visitChips").innerHTML=events.map(e=>'<button type="button" data-remove="'+e.date+'" aria-label="移除'+md(e.date)+'">'+
+      '<span>'+short(e.date)+'<span class="visitWeek"> ('+week(e.date)+')</span></span>'+icon("close",13)+'</button>').join("");
+    $("#visitHours").hidden=!events.length;
+    const face=(e,field)=>'<div class="clockFace"><input type="time" step="60" data-hour="'+field+'" value="'+e[field]+
+      '" aria-label="'+md(e.date)+(field==="start"?"開始":"結束")+'時間，東京"><span aria-hidden="true"></span></div>';
+    $("#eventTimes").innerHTML=events.map(e=>'<div class="clockRow visitRow" data-event="'+e.date+'"><span>'+
+      short(e.date)+' ('+week(e.date)+')</span>'+face(e,"start")+'<span>至</span>'+face(e,"end")+rail+'</div>').join("");
+    eventRails=Array.from($("#eventTimes").children,row=>{
+      const [start,end]=row.querySelectorAll("input");
+      const sync=globalThis.hanedaCalendar.timeRail(row.querySelector(".timeRail"),start,end,draft);
+      return e=>{
+        e.start=start.value;e.end=end.value;
+        for(const el of [start,end])el.nextElementSibling.textContent=el.value||"––:––";
+        row.children[2].textContent=e.end&&e.end<e.start?"翌":"至";
+        sync();
+        return !start.value||!end.value||start.validity.badInput||end.validity.badInput;
+      };
+    });
+  }
+  function setVisitMode(mode){
+    visitMode=mode;
+    $("#fixedMode").setAttribute("aria-pressed",String(!mode));
+    $("#visitMode").setAttribute("aria-pressed",String(mode));
+    $(".rangeSummary").hidden=mode;
+    $("#visitSummary").hidden=$("#visitControls").hidden=!mode;
+    if(mode){
+      calendar.setDays(visitDraft.events.map(e=>e.date),depField.value);
+      renderEvents();
+    }else{
+      $("#eventTimes").replaceChildren();eventRails=[];
+      calendar.set(depField.value,retField.value);
+    }
+    draft();
+  }
+  $("#fixedMode").onclick=()=>{if(visitMode)setVisitMode(false);};
+  $("#visitMode").onclick=()=>{
+    if(!visitMode)setVisitMode(true);
+    if(tripForm.getBoundingClientRect().top>45)tripForm.scrollIntoView({block:"start",behavior:"instant"});
+  };
+  $("#visitChips").onclick=e=>{
+    const d=e.target.closest("[data-remove]")?.dataset.remove;
+    if(d){calendar.remove(d);calendar.focus();}
+  };
+  $("#allDay").onclick=()=>{
+    visitDraft.events=visitDraft.events.map(e=>T.fullDay(e.date));renderEvents();draft();
+  };
+  function draftVisit(clocks,message){
+    const events=visitDraft.events;
+    visitDraft.buffer=$("#visitBuffer").checked;
+    const bad=eventRails.map((read,i)=>read(events[i])).some(Boolean);
+    const full=events.every(T.whole);
+    $("#visitHoursLabel").textContent=(full?"全日":events.length===1?eventLabel(events[0]):"自訂時段")+" · 日本時間";
+    $("#allDay").disabled=full;
+    let time,dates=[];
+    if(bad)message="請填妥每一日嘅開始同結束時間，或者改為全日。";
+    if(events.length&&!message){
+      time=T.limits(visitDraft,clocks);
+      dates=planVisit(time).slice(0,2);
+      if(time.arriveBy.slice(0,10)<=todayHK())message="聽日先可以出發，趕唔切呢個時段。試吓改開始時間。";
+      else if(Date.parse(time.leaveFrom.slice(0,10))-Date.parse(time.arriveBy.slice(0,10))>34*day)
+        message="要配合所有日子，來回會超過 34 晚。請縮短日子嘅跨度。";
+      else if(!dates.length)message="暫時配唔到來回日期。請檢查日子、時段、行程日數同請假上限。";
+    }
+    $("#airportLimits").hidden=!time;
+    $("#airportLimits").innerHTML=time?boundLabel(time).map(x=>'<span>'+x+'</span>').join(""):"";
+    $("#tripHint").textContent=!events.length?"喺日曆揀你要喺東京嘅日子，來回日期交畀我哋配。":
+      dates.length?"先比較 "+pairLabel(dates)+" 嘅來回價":"";
+    $("#tripError").hidden=!message;
+    $("#tripError").textContent=message;
+    const same=trip?.visit&&JSON.stringify(trip.time)===JSON.stringify(time)&&JSON.stringify(trip.visit)===JSON.stringify(visitDraft);
+    $("#tripGo").disabled=!dates.length||!!message||busy&&same;
+    $("#tripGo").textContent=busy&&same?"查價中…":"配對並查價";
+    return dates.length&&!message?visitTrip(visitDraft,time,dates):null;
+  }
   function draft(){
     const today=todayHK(),a=depField.value,b=retField.value;
     calendar.update(a,b);
     rails.forEach(sync=>sync());
     let message="";
-    if(a&&(a<=today||a>P.add(today,90)))message="出發日要喺聽日起 90 日內。";
-    else if(a&&b&&b<=a)message="回程要遲過出發日。";
-    else if(a&&b&&b>P.add(a,34))message="來回起飛日最多相隔 34 晚。";
+    if(!visitMode&&a&&(a<=today||a>P.add(today,90)))message="出發日要喺聽日起 90 日內。";
+    else if(!visitMode&&a&&b&&b<=a)message="回程要遲過出發日。";
+    else if(!visitMode&&a&&b&&b>P.add(a,34))message="來回起飛日最多相隔 34 晚。";
     else if(clocks.some(x=>x.validity.badInput))message="請填妥時間，或者清空唔需要嘅時段。";
     const time=readTimes();
     const [after,before]=presetTimes();
@@ -695,6 +821,7 @@
       face.classList.toggle("unlimited",!input.value);
     });
     $("#resetTimes").disabled=!time;
+    if(visitMode)return draftVisit(time,message);
     describeTrip(a,b);
     $("#tripError").hidden=!message;
     $("#tripError").textContent=message;
@@ -709,10 +836,19 @@
     $("#openTrip span").textContent=open?"收起日期同時間":trip?"更改日期同時間":"自訂日期同時間";
     $("#refresh").hidden=open;
     $("#tripSelection").hidden=!trip;
+    $("#visitSearch").hidden=!trip?.visit||open;
+    if(trip?.visit&&!open){
+      const pairs=pairLabel(trip.dates);
+      $("#visitCoverage").textContent=boundLabel(trip.time).join(" · ");
+      const line=document.createElement("span");
+      line.textContent="今輪來回　"+pairs;
+      $("#visitCoverage").append(line);
+      $("#visitMore").hidden=busy||!planVisit(trip.time).some(d=>!trip.tried.has(d));
+    }
     if(trip){
       $("#tripSelection").replaceChildren();
       const caption=document.createElement("span");
-      caption.textContent=labelDates(trip.date)+" · "+tripLabel(trip.time);
+      caption.textContent=choiceLabel(trip);
       $("#tripSelection").append(caption);
       if(!open){
         const back=document.createElement("button");
@@ -725,28 +861,38 @@
   function openTrip(selection,focus=true){
     tripForm.hidden=false;
     if(!depField.value||selection){
+      const preset=selection||trip;
+      visitMode=!!preset?.visit;
+      if(visitMode)visitDraft=copyVisit(preset.visit);
       const first=byId($("#proposals .deal")?.dataset.flight);
-      const dates=selection?.date||trip?.date||filters.date||first&&pair(first)||eligibleDates()[0];
+      const dates=preset?.date||preset?.dates?.[0]||filters.date||first&&pair(first)||eligibleDates()[0];
       const [depart,back]=dates.split("/");
       depField.value=filters.out&&!selection&&!trip?filters.out:depart;
       retField.value=filters.back&&!selection&&!trip?filters.back:back;
-      const ranges=selection?.time||trip?.time;
+      const ranges=preset?.time?.clocks||preset?.time;
       clocks.forEach((el,i)=>{
         const value=ranges?.[i>>1]?.split("-")[i%2]||"";
         el.value=value===(i%2?"23:59":"00:00")?"":value;
       });
-      $("#clockControl").open=!!ranges;
+      $("#clockControl").open=!!ranges?.some(Boolean);
     }
-    calendar.set(depField.value,retField.value);
+    setVisitMode(visitMode);
     tripPanel();
     if(focus)calendar.focus();
-    $("#openTrip").scrollIntoView({block:"start",behavior:"instant"});
+    (visitMode?tripForm:$("#openTrip")).scrollIntoView({block:"start",behavior:"instant"});
   }
   function clearCustomLink(){
-    if(location.protocol!=="file:"&&params.has("custom")){
-      const url=new URL(location.href);url.searchParams.delete("custom");history.replaceState(null,"",url);
-      params.delete("custom");
+    if(location.protocol!=="file:"&&(params.has("custom")||params.has("tokyo"))){
+      const url=new URL(location.href);
+      for(const k of ["custom","tokyo"]){url.searchParams.delete(k);params.delete(k);}
+      history.replaceState(null,"",url);
     }
+  }
+  function saveVisit(visit){
+    try{
+      if(visit)sessionStorage.setItem("haneda.visit",JSON.stringify(visit));
+      else sessionStorage.removeItem("haneda.visit");
+    }catch{}
   }
   function closeTrip(){
     calendar.cancel();tripForm.hidden=true;tripPanel();clearCustomLink();
@@ -754,6 +900,7 @@
   }
   function automatic(){
     leaveSearch();trip=null;tripPrices=[];tripForm.hidden=true;depField.value="";
+    visitMode=false;visitDraft={events:[],buffer:true};$("#visitHours").open=false;saveVisit(null);
     clearCustomLink();
     filters={...filters,date:"",out:"",back:""};store("filters",filters);
     all=cleanPrices();shown=6;tableLimit=4;render();
@@ -764,6 +911,7 @@
     leaveSearch();
     if(trip?.date!==next.date||JSON.stringify(trip?.time)!==JSON.stringify(next.time))tripPrices=[];
     trip=next;
+    if(!trip.visit)saveVisit(null);
     filters={...filters,date:"",out:"",back:""};
     all=cleanPrices();shown=6;tableLimit=4;
   }
@@ -773,6 +921,14 @@
   };
   tripForm.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();closeTrip();}};
   $("#autoDates").onclick=automatic;
+  $("#visitMore").onclick=()=>{
+    if(!trip?.visit||busy)return;
+    const dates=planVisit(trip.time).filter(d=>!trip.tried.has(d)).slice(0,2);
+    if(!dates.length)return;
+    trip.dates=dates;
+    checkNow();
+    $("#spotlight").scrollIntoView({block:"start",behavior:"instant"});
+  };
   $("#afterWork").onclick=()=>{
     clocks[0].value=$("#afterWork").getAttribute("aria-pressed")==="true"?"":presetTimes()[0];
     clocks[1].value="";draft();
@@ -803,7 +959,7 @@
     sheet("篩選航班",`<form id="filterForm"><div class="detailMain controls">
      ${field("op","航空公司",f.op,[["","所有航空公司"],...ops.map(o=>[o,opName(o)+" · "+o])])}
      <button type="button" class="textBtn" id="filterTrip">自訂日期同時間</button>
-     ${trip?'<p>'+labelDates(trip.date)+' · '+tripLabel(trip.time)+'</p><input type="hidden" name="date"><input type="hidden" name="out"><input type="hidden" name="back">':`
+     ${trip?'<p>'+choiceLabel(trip)+'</p><input type="hidden" name="date"><input type="hidden" name="out"><input type="hidden" name="back">':`
      <details${f.date||f.out||f.back?" open":""}><summary>篩選已查日期</summary>
        ${field("date","來回日期",f.date,datesChoice())}
        ${field("out","香港起飛",f.out,dateOptions(0))}
@@ -997,7 +1153,8 @@
     $('select[name="choosePair"]').onchange=e=>compare(e.target.value);
     $("#done").onclick=()=>dialog.close();
     if($("#compareLive"))$("#compareLive").onclick=()=>{
-      if(trip&&choice!==trip.date)applyTrip({date:choice});
+      if(trip?.visit)trip.dates=[choice];
+      else if(trip&&choice!==trip.date)applyTrip({date:choice});
       filters={...filters,op:"",date:trip?"":choice,out:"",back:""};
       dialog.close();
       checkNow();
@@ -1079,7 +1236,7 @@
   function expire(){
     if(state===ageState())return;
     all=cleanPrices();state=ageState();serviceInfo();
-    if(liveView&&!busy&&!currentRows().some(r=>r.quote&&fresh(r.quote)))liveView=false;
+    if(liveView&&!busy&&!hasLivePrice())liveView=false;
     if(dialog.open&&dialog.dataset.mode==="flight"){
       const q=byId(dialog.dataset.id);
       if(q)details(q);else dialog.close();
@@ -1091,7 +1248,12 @@
     compare(comparison);
   }
   const shared=dialog.open||exactAvailable;
-  if(!shared&&params.get("custom")==="1")openTrip(null,false);
+  if(!shared&&params.has("tokyo")){
+    const days=[...new Set(params.get("tokyo").split(",").filter(Boolean))].sort();
+    const valid=days.length<=124&&days.every(d=>T.validDay(d)&&d>todayHK()&&d<=P.add(todayHK(),124));
+    openTrip({visit:{events:valid?days.map(T.fullDay):[],buffer:true}},false);
+    if(!valid)feedback("連結有無效或超出範圍嘅日子，請重新揀日期。");
+  }else if(!shared&&params.get("custom")==="1")openTrip(null,false);
   const sharedDate=exactAvailable?exactPair:shared?(dialog.dataset.mode==="flight"?pair(byId(dialog.dataset.id)):comparison):null;
   async function readShared(){
     // No new search and no unrelated travel dates. A receipt for a
@@ -1154,7 +1316,22 @@
     // Only resume a single-date job when reloading the same search. A
     // fresh visit should open on the automatic low fares.
     const reload=performance.getEntriesByType("navigation")[0]?.type==="reload";
-    if(pending&&(pending.dates.length>1||reload)&&params.get("custom")!=="1"){
+    if(pending&&clockRanges.stay(pending.time)){
+      // Keep individual days in this tab only. Never turn a Tokyo-time
+      // search into an unrestricted two-date check on the next visit.
+      if(reload&&tripForm.hidden&&pending.dates.every(d=>clockRanges.eligible(d,todayHK()))){
+        try{
+          const visit=JSON.parse(sessionStorage.getItem("haneda.visit"));
+          const expected=T.limits(visit,pending.time.clocks);
+          if(expected.arriveBy===pending.time.arriveBy&&expected.leaveFrom===pending.time.leaveFrom){
+            applyTrip(visitTrip(visit,expected,pending.dates));
+            checkNow(pending);
+            return;
+          }
+        }catch{}
+      }
+      live.remember(null);saveVisit(null);startBackground();
+    }else if(pending&&(pending.dates.length>1||reload)&&tripForm.hidden){
       if(pending.dates.length===1&&clockRanges.eligible(pending.dates[0],todayHK())){
         trip={date:pending.dates[0],time:pending.time};all=cleanPrices();
       }

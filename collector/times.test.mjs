@@ -164,3 +164,57 @@ test("Do not import a known marketed number into phone history",()=>{
  q.legs[0].number="CX5628";q.legs[1].number="CX5629"
  assert.equal(live.validate(q,"CX",dates[0],now-200000),undefined)
 })
+
+test("Tokyo stay windows use the real arrival date and allow both endpoints exactly",()=>{
+ const by=plus(depart,1)+"T00:45",from=back+"T01:55"
+ const window={arriveBy:by,leaveFrom:from,clocks:["","","",""]}
+ const args={depart,back},legs=record().rows[0].quote.legs
+ assert.ok(times.validSearch(window,dates))
+ assert.ok(times.matches(legs,window))
+ assert.ok(times.fits(late.times,window,args))
+ const before={...window,arriveBy:plus(depart,1)+"T00:44"}
+ assert.ok(!times.matches(legs,before))
+ assert.ok(!times.fits(late.times,before,args))
+ assert.ok(times.fits(early.times,before,args))
+ // A cheap flight arriving after midnight cannot hide a valid evening ticket.
+ const prices=[{...late,price:1400},early]
+ assert.deepEqual(carrierOptions(prices,args,"UO",[],now,before),[early])
+ const after={...window,leaveFrom:back+"T01:56"}
+ assert.ok(!times.matches(legs,after))
+ assert.deepEqual(carrierOptions([early,late,landLater],args,"UO",[],now,after),[landLater])
+ assert.ok(!times.matches(legs,{...window,clocks:["20:00-23:59","","",""]}))
+ const c=legs.map((l,i)=>({i,date:l.date,checked:now-1000,rows:[l]}))
+ assert.ok(outsideHours(c,dates[0],"UO",before,now))
+ assert.ok(outsideHours(c,dates[0],"UO",after,now))
+ assert.equal(outsideHours(c,dates[0],"UO",window,now),false)
+ assert.equal(outsideHours(c,dates[0],"UO",before,now+86400000),false)
+})
+test("Comparisons accept two date pairs sharing the Tokyo boundaries but no calendar metadata",async()=>{
+ const pairs=[dates[0],plus(depart,-1)+"/"+plus(back,1)]
+ const window={arriveBy:plus(depart,1)+"T12:00",leaveFrom:back+"T01:55",clocks:["","","",""]}
+ assert.ok(times.validSearch(window,pairs))
+ for(const bad of [{days:[depart]},{arriveBy:"2027-02-29T12:00"},{arriveBy:depart+"T24:30"},
+   {leaveFrom:plus(back,1)+"T02:00"},{clocks:["","",""]},{arriveBy:back+"T02:00"}]){
+   assert.equal(times.validSearch({...window,...bad},pairs),false)
+ }
+ const result={...record(),dates:pairs,time:window}
+ assert.equal(live.parse(result,pairs,window).rows[0].phase,"verified")
+ const invalid={...window,arriveBy:depart+"T23:59"}
+ assert.equal(live.parse({...result,time:invalid},pairs,invalid).rows[0].phase,"time")
+ const before=globalThis.fetch,calls=[]
+ try{
+   globalThis.fetch=async(s,c)=>{calls.push(JSON.parse(c.body));return {ok:true,json:async()=>result}}
+   await live.run(pairs,()=>{},null,{time:window})
+   assert.deepEqual(calls,[{dates:pairs,time:window}])
+ }finally{globalThis.fetch=before}
+ const calendar=pairs.flatMap(key=>key.split("/").map((date,i)=>({date,i,rows:[],checked:now-2000})))
+ const scanned=[]
+ const browser={newContext:async()=>({close:async()=>{}})}
+ await scan(browser,pairs,calendar,()=>{},{time:window,pauseFor:async()=>{},archive:[],reader:async()=>({
+   read:async(d,op,cb,cal,time)=>{scanned.push([d.depart,op,time]);return {reason:"time"}},
+   close:async()=>{}
+ })})
+ assert.equal(scanned.length,8)
+ assert.equal(new Set(scanned.map(([d,op])=>d+op)).size,8)
+ assert.ok(scanned.every(([, ,t])=>t===window))
+})

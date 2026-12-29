@@ -36,7 +36,7 @@ window.liveFares=(()=>{
   }
   const requestBody=(dates,time)=>{
     if(time===undefined)return {dates};
-    if(!globalThis.hanedaTimes.valid(time)||dates.length!==1)throw Error("time");
+    if(!globalThis.hanedaTimes.validSearch(time,dates))throw Error("time");
     return {dates,time};
   };
   function parse(res,expected,time){
@@ -72,7 +72,7 @@ window.liveFares=(()=>{
     try{
       const data=JSON.parse(sessionStorage.getItem(memory));
       if(idOK(data.id)&&Array.isArray(data.dates)&&data.dates.length>=1&&data.dates.length<=2&&
-        (data.time===undefined||data.dates.length===1&&globalThis.hanedaTimes.valid(data.time))&&data.dates.every(pairOK)&&data.at>Date.now()-840000)return data;
+        (data.time===undefined||globalThis.hanedaTimes.validSearch(data.time,data.dates))&&data.dates.every(pairOK)&&data.at>Date.now()-840000)return data;
     }catch{}
   }
   // A second visitor can arrive while the single browser is serving

@@ -29,7 +29,7 @@ export async function serve({open=launch,endpoint,keyFile,record}){
  const close=()=>{done=true;runner?.close().catch(()=>{})}
  process.once("SIGTERM",close);process.once("SIGINT",close)
  async function run(job){
-  if(!validPairs(job.dates)||job.time!==undefined&&(!globalThis.hanedaTimes.valid(job.time)||job.dates.length!==1)||!/^[-a-f0-9]{36}$/.test(job.id)||Date.now()-job.started>65000)return
+  if(!validPairs(job.dates)||!globalThis.hanedaTimes.validSearch(job.time,job.dates)||!/^[-a-f0-9]{36}$/.test(job.id)||Date.now()-job.started>65000)return
   let result={rows:[]},audit,busy=false,dirty=false,expired=false
   const flush=async()=>{
    if(busy||expired)return
