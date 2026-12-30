@@ -26,6 +26,8 @@ detach()
 - 雲端已有備份時，先用輸入嘅密碼核實舊檔，再經確認先取代。遇到重複同名檔案或版本衝突就停止。唔會將密碼交畀 Google 或公開查價服務。
 - 公開查價只向羽田便服務提交來回日期同可選嘅機場時間限制。公開資料同個人備份各自獨立。私人 SearchAPI key 只經 Authorization 標頭直接交畀 SearchAPI.io。
 
+備份內可選嘅 API 設定有 `provider`、`key` 同 `mode`。舊備份冇 `provider` 時只會用 SearchAPI。SerpApi 嘅私人 key 只可喺 `127.0.0.1` 本機版啟用，由該電腦傳送到 SerpApi。公開網站還原時只會讀取其他資料，唔會改用另一間供應商。
+
 ## 驗證
 
 `node --test collector/privacy.test.mjs collector/personal.browser.mjs` 覆蓋加密、還原、篩選、登出、私人 key 及資料傳送範圍。測試使用模擬嘅 Google Drive 同 SearchAPI 回應。正式登入模組接通後，要另行用獲授權帳戶確認實際雲端備份同還原。

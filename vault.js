@@ -45,7 +45,8 @@ globalThis.hanedaVault=(()=>{
   const modeOk=v=>["fallback","first"].includes(v);
   function secret(value){
     if(!globalThis.hanedaPersonalAPI.validKey(value?.key)||!modeOk(value.mode))fail("invalid");
-    return {key:value.key,mode:value.mode};
+    if(value.provider!==undefined&&!["serpapi","searchapi"].includes(value.provider))fail("invalid");
+    return {key:value.key,mode:value.mode,...value.provider?{provider:value.provider}:{}};
   }
   const favPattern=/^20\d\d-\d\d-\d\d-[A-Z0-9]{2}[1-9]\d{0,3}_20\d\d-\d\d-\d\d-[A-Z0-9]{2}[1-9]\d{0,3}$/;
   function validEntry(r){

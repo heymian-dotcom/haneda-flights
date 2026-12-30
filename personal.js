@@ -1,11 +1,11 @@
 "use strict";
 globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,isBusy,stamp,md,cash,statusChanged})=>{
   const vault=globalThis.hanedaVault,sync=globalThis.hanedaSync,api=globalThis.hanedaPersonalAPI;
-  const $=s=>dialog.querySelector(s);
-  let active=null,control=null,usage=null,revision=0;
+  const $=s=>dialog.querySelector(s),local=window.liveFares.local;
+  let active=null,control=null,usage=null,revision=0,usingSaved=false;
   const locked=()=>{try{return !!localStorage.getItem(vault.keySlot);}catch{return false;}};
   function lock(){
-    active=null;usage=null;control?.abort();revision++;
+    active=null;usage=null;usingSaved=false;control?.abort();revision++;
     statusChanged();
   }
   function info(){
@@ -13,9 +13,9 @@ globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,i
   }
   function reason(code){
     return ({
-      auth:"未能驗證 API key，請檢查後再試。",quota:"搜尋額度不足或已達每小時上限。",
+      desktop:"SerpApi key 只可喺電腦本機版使用。",auth:"未能驗證 API key，請檢查後再試。",quota:"搜尋額度不足或已達每小時上限。",
       quotaUnknown:"未能確認剩餘額度，今次冇用私人 API 查價。",timetable:"未有兩程最新班表，未能用私人 API 核對班號。",
-      timeout:"私人查價逾時。",unavailable:"暫時連唔到 SearchAPI。",stale:"來源回傳舊價，已略過。",
+      timeout:"私人查價逾時。",unavailable:"暫時連唔到私人 API 供應商。",stale:"來源回傳舊價，已略過。",
       scope:"航線、日期或幣別唔吻合，已略過。",password:"請輸入最少 8 個字嘅備份密碼。",
       conflict:"雲端檔案有變，請先讀取最新備份。",empty:"呢個帳戶未有羽田便備份。",
       drive:"暫時讀寫唔到 Google Drive。",invalid:"收到嘅資料唔完整，未有採用。",cancelled:"操作已取消。",
@@ -69,30 +69,45 @@ globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,i
     const exists=locked();
     const note='<p class="mineFine">只喺手動查價時使用。每組日期最多 5 次搜尋，每輪最多 10 次。用量同收費按你嘅方案計。</p>';
     const badge=active?"已啟用":exists?"已上鎖":"自選";
-    const heading='<div class="mineHeading"><h3>SearchAPI.io</h3><span class="mineTag">'+badge+'</span></div>';
-    const privacy='<p class="mineFine">Key 由呢個瀏覽器直接交畀 SearchAPI。羽田便伺服器收唔到你嘅 key、收藏或返工設定。SearchAPI 會按佢哋嘅政策處理航線同日期。</p>';
+    const providerName=active?.provider==="serpapi"?"SerpApi":local&&!active?"本機私人查價":"SearchAPI.io";
+    const heading='<div class="mineHeading"><h3>'+providerName+'</h3><span class="mineTag">'+badge+'</span></div>';
+    const privacy=local?'<p class="mineFine">本機版只會將 key 傳去你揀嘅供應商。查價經自己電腦處理，唔經羽田便公開服務。</p>':'<p class="mineFine">Key 由呢個瀏覽器直接交畀 SearchAPI。羽田便伺服器收唔到你嘅 key、收藏或返工設定。SearchAPI 會按佢哋嘅政策處理航線同日期。</p>';
     const mode='<label class="mineInput"><span>幾時使用</span><select id="keyMode"><option value="fallback">售票頁有缺價時自動補查</option><option value="first">只用私人 API 查參考價</option></select></label>';
     const clear=exists||active?'<button type="button" id="forgetKey" class="plain">移除 key</button>':"";
     if(active){
-      $("#minePage").innerHTML=heading+'<div class="mineOverview"><div><strong>'+(active.mode==="first"?"私人 API 查價":"缺價時自動補查")+'</strong><p>'+(usage!==null?"估計剩餘 "+usage+" 次搜尋 · ":"")+(exists?"已加密保存":"只限今次開啟")+'</p></div><button id="recheckKey" class="plain">查額度</button></div>'+note+
-        '<div class="mineActions"><button class="secondary" id="lockKey">'+(exists?"鎖上":"停用")+'</button><button id="changeMode" class="plain">更改用法</button>'+clear+'</div>'+privacy;
+      $("#minePage").innerHTML=heading+'<div class="mineOverview"><div><strong>'+(active.mode==="first"?"私人 API 查價":"缺價時自動補查")+'</strong><p>'+(usage!==null?"估計剩餘 "+usage+" 次搜尋 · ":"")+(usingSaved?"已加密保存":"只限今次開啟")+'</p></div><button id="recheckKey" class="plain">查額度</button></div>'+note+
+        '<div class="mineActions"><button class="secondary" id="lockKey">'+(usingSaved?"鎖上":"停用")+'</button><button id="changeMode" class="plain">'+(active.mode==="first"?"改為缺價先補查":"改為只用私人 API")+'</button>'+(exists&&!usingSaved?"":clear)+'</div>'+privacy;
       $("#lockKey").onclick=()=>{lock();keys();status("私人 API 已停用。",true);};
-      $("#changeMode").onclick=()=>{const old=active;lock();keys();$("#keyMode").value=old.mode==="first"?"fallback":"first";status(exists?"解鎖後會套用新設定。":"請重新輸入 key 確認設定。",true);};
+      $("#changeMode").onclick=()=>{
+        if(isBusy()){status("請等今輪完成，再更改查價方式。");return;}
+        const mode=active.mode==="first"?"fallback":"first";
+        if(usingSaved){
+          try{localStorage.setItem("haneda.keyMode",mode);}catch{status(reason("storage"));return;}
+        }
+        active={...active,mode};keys();statusChanged();status("下次手動查價會用新設定。",true);
+      };
       $("#recheckKey").onclick=async e=>{
         const btn=e.currentTarget,rev=revision;
         btn.disabled=true;
         try{
-          const value=await api.quota(active.key);
+          const value=await api.quota(active.key,undefined,undefined,active.provider);
           if(rev===revision&&btn.isConnected){usage=value.left;keys();status("已更新剩餘額度。",true);}
         }catch(e){if(btn.isConnected)status(reason(e.code));}finally{btn.disabled=false;}
       };
     }else{
+      const providerChoice=local&&!exists?'<label class="mineInput"><span>API 供應商</span><select id="apiProvider"><option value="searchapi">SearchAPI.io</option><option value="serpapi">SerpApi</option></select></label>':"";
       const credential=exists?password("unlockKey","本機解鎖密碼"):
-        '<label class="mineInput"><span>你嘅 SearchAPI key</span><input type="password" id="personalKey" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="512" placeholder="貼上私人 key" required></label>';
+        '<label class="mineInput"><span id="keyTitle">你嘅 SearchAPI key</span><input type="password" id="personalKey" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="512" placeholder="貼上私人 key" required></label>';
       $("#minePage").innerHTML=heading+'<p class="mineCopy">'+(exists?"輸入密碼解鎖儲存喺呢部裝置嘅 key。":"有自己嘅 key 可以補查 Google Flights 來回參考價。冇 key 都可以照用公開查價。")+'</p>'+
-        '<form id="apiForm" autocomplete="off">'+credential+mode+(exists?"":'<label class="mineCheck"><input type="checkbox" id="rememberKey">用密碼加密，留喺呢部裝置</label><div id="keyPassword" hidden></div>')+
+        '<form id="apiForm" autocomplete="off">'+providerChoice+credential+mode+(exists?"":'<label class="mineCheck"><input type="checkbox" id="rememberKey">用密碼加密，留喺呢部裝置</label><div id="keyPassword" hidden></div>')+
         '<div class="mineActions"><button class="primary" type="submit">'+(exists?"解鎖並啟用":"驗證並啟用")+'</button>'+clear+'</div></form>'+note+privacy+
-        '<a class="mineLink" href="https://www.searchapi.io/" target="_blank" rel="noopener noreferrer">到 SearchAPI.io 查看方案 ↗</a>';
+        '<a class="mineLink" id="planLink" href="https://www.searchapi.io/" target="_blank" rel="noopener noreferrer">到 SearchAPI.io 查看方案 ↗</a>';
+      if($("#apiProvider"))$("#apiProvider").onchange=e=>{
+        $("#planLink").href=e.target.value==="serpapi"?"https://serpapi.com/":"https://www.searchapi.io/";
+        $("#planLink").textContent=e.target.value==="serpapi"?"到 SerpApi 查看方案 ↗":"到 SearchAPI.io 查看方案 ↗";
+        $("#keyTitle").textContent=e.target.value==="serpapi"?"你嘅 SerpApi key":"你嘅 SearchAPI key";
+        $("#personalKey").value="";
+      };
       if(!exists)$("#rememberKey").onchange=e=>{
         $("#keyPassword").hidden=!e.target.checked;
         $("#keyPassword").innerHTML=e.target.checked?password("savePassword","設定本機解鎖密碼","new-password"):"";
@@ -102,24 +117,24 @@ globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,i
         e.preventDefault();
         const form=e.currentTarget,mode=$("#keyMode").value,remember=!!$("#rememberKey")?.checked;
         const rev=++revision;
-        let key=$("#personalKey")?.value.trim(),pass=$("#savePassword")?.value||$("#unlockKey")?.value;
+        let provider=$("#apiProvider")?.value||"searchapi",key=$("#personalKey")?.value.trim(),pass=$("#savePassword")?.value||$("#unlockKey")?.value;
         working(form,true);status("正在驗證剩餘額度…",true);
         try{
           if(exists){
-            try{key=vault.secret(await vault.unseal(localStorage.getItem(vault.keySlot),pass)).key;}
+            try{const saved=vault.secret(await vault.unseal(localStorage.getItem(vault.keySlot),pass));key=saved.key;provider=saved.provider||"searchapi";}
             catch{throw Error("unlock");}
           }
           if(!api.validKey(key))throw Error("auth");
-          const q=await api.quota(key);
+          const q=await api.quota(key,undefined,undefined,provider);
           if(!form.isConnected||!dialog.open||rev!==revision)return;
-          const value={key,mode};
+          const value={key,mode,provider};
           if(remember||exists){
             const encrypted=await vault.seal(value,pass);
             if(!form.isConnected||!dialog.open||rev!==revision)return;
             try{localStorage.setItem(vault.keySlot,encrypted);localStorage.setItem("haneda.keyMode",mode);}
             catch{throw Error("storage");}
           }
-          active=value;usage=q.left;keys();status(q.available<2?reason("quota"):"已連接，查額度唔會送出行程。",q.available>=2);statusChanged();
+          active=value;usingSaved=remember||exists;usage=q.left;keys();status(q.available<2?reason("quota"):"已連接，查額度唔會送出行程。",q.available>=2);statusChanged();
         }catch(e){
           if(form.isConnected&&dialog.open&&rev===revision)status(e.message==="unlock"?"密碼唔啱，或者檔案已受損。":reason(e.code||e.message));
         }finally{working(form,false);}
@@ -168,8 +183,9 @@ globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,i
           if(!confirm("還原 "+data.favorites.length+" 個收藏同 "+data.history.length+" 組查價紀錄，並取代本機設定？"+(data.api?"備份內嘅 key 只會喺今次開啟期間使用。":"")))throw Error("cancelled");
           // Imported settings are typed and validated before any state changes.
           restore(data);
-          if(data.api){lock();active=data.api;statusChanged();}
-          show("history");status("已還原備份。",true);
+          const desktopOnly=data.api?.provider==="serpapi"&&!local;
+          if(data.api){lock();if(!desktopOnly)active=data.api;statusChanged();}
+          show("history");status(desktopOnly?"已還原紀錄，SerpApi key 只可喺本機版使用。":"已還原備份。",true);
         }
         if(valid())$("#backupPass").value="";
       }catch(e){
@@ -190,7 +206,7 @@ globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,i
     if(!active)throw Error("locked");
     const signal=(control=new AbortController()).signal,rev=revision;
     try{
-      const result=await api.run({...options,key:active.key,signal});
+      const result=await api.run({...options,key:active.key,provider:active.provider,signal});
       if(rev!==revision)throw Error("cancelled");
       if(usage!==null)usage=Math.max(0,usage-result.used);
       return result;

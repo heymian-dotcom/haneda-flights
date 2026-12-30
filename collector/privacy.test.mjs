@@ -135,3 +135,12 @@ test("Drive adapter sends only encrypted data to the app folder and disconnect c
   sync.disconnect();globalThis.dispatchEvent=dispatch;globalThis.fetch=fetchOriginal
  }
 })
+test("A desktop key cannot be sent to the hosted website or to another provider",async()=>{
+ let calls=0
+ const deny=async()=>{calls++;throw Error("unexpected")}
+ await assert.rejects(api.quota(key,null,deny,"serpapi"),/desktop/)
+ await assert.rejects(api.quota(key,null,deny,"unknown"),/scope/)
+ assert.equal(calls,0)
+ const stored=V.profile({...profile,api:{key,mode:"first",provider:"serpapi"}})
+ assert.equal(stored.api.provider,"serpapi")
+})

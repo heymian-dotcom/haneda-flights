@@ -15,15 +15,19 @@ globalThis.hanedaPersonalAPI=(()=>{
   const validKey=s=>typeof s==="string"&&/^[a-zA-Z0-9._~+\/=:-]{8,512}$/.test(s);
   const age=86400000;
   const limit=(n,m)=>Number.isSafeInteger(n)&&n>=0?Math.min(n,m):m;
-  async function fetchData(key,url,signal,fetchImpl=fetch){
+  async function fetchData(key,url,signal,fetchImpl=fetch,serpRequest){
     if(!validKey(key))throw error("auth");
-    if(url.origin!==origin||!["/api/v1/me","/api/v1/search"].includes(url.pathname))throw error("scope");
+    if(serpRequest){
+      if(!window.liveFares.local||location.hostname!=="127.0.0.1")throw error("desktop");
+      url=new URL("/check/serpapi",location.origin);
+    }else if(url.origin!==origin||!["/api/v1/me","/api/v1/search"].includes(url.pathname))throw error("scope");
     const control=new AbortController(),end=()=>control.abort();
     if(signal?.aborted)throw error("cancelled");
     signal?.addEventListener("abort",end,{once:true});
-    const stop=setTimeout(end,url.pathname==="/api/v1/me"?9500:30000);
+    const stop=setTimeout(end,serpRequest?50000:url.pathname==="/api/v1/me"?9500:30000);
     try{
       const res=await fetchImpl(url.href,{headers:{Authorization:"Bearer "+key},credentials:"omit",
+        ...serpRequest?{method:"POST",body:JSON.stringify(serpRequest)}:{},
         redirect:"error",cache:"no-store",referrerPolicy:"no-referrer",signal:control.signal});
       if([401,403].includes(res.status))throw error("auth");
       if([402,429].includes(res.status))throw error("quota");
@@ -40,8 +44,9 @@ globalThis.hanedaPersonalAPI=(()=>{
       signal?.removeEventListener("abort",end);
     }
   }
-  async function quota(key,signal,fetchImpl){
-    const data=await fetchData(key,new URL("/api/v1/me",origin),signal,fetchImpl);
+  async function quota(key,signal,fetchImpl,provider="searchapi"){
+    if(!["searchapi","serpapi"].includes(provider))throw error("scope");
+    const data=await fetchData(key,new URL("/api/v1/me",origin),signal,fetchImpl,provider==="serpapi"?{account:true}:null);
     const left=data.account?.remaining_searches;
     if(!Number.isSafeInteger(left)||left<0)throw error("quotaUnknown");
     const hourly=data.api_usage?.hourly_rate_limit,used=data.api_usage?.searches_this_hour;
@@ -64,7 +69,7 @@ globalThis.hanedaPersonalAPI=(()=>{
     };
     return {...source.parser({code,makeLeg,restricted,carriers:Object.keys(labels)}),checked:Math.min(...days.map(t=>t.checked))};
   }
-  async function run({key,dates,time,calendar,previous=[],update=()=>{},signal,fetchImpl,cap=10}){
+  async function run({key,provider="searchapi",dates,time,calendar,previous=[],update=()=>{},signal,fetchImpl,cap=10}){
     const live=window.liveFares,T=globalThis.hanedaTimes;
     const started=Date.now(),today=new Date(started+8*3600000).toISOString().slice(0,10);
     if(!Array.isArray(dates)||!dates.length||dates.length>2||new Set(dates).size!==dates.length||
@@ -76,18 +81,28 @@ globalThis.hanedaPersonalAPI=(()=>{
     let used=0,remaining=0,problem="",stop=false;
     const state=status=>({started,updated:Date.now(),status,dates,time,rows:structuredClone(rows),personal:true,used,problem});
     const emit=()=>{if(!signal?.aborted)update(state("running"));};
+    if(live.local&&dates.some(date=>date.split("/").some((s,i)=>
+        !calendar.some(d=>d.date===s&&d.i===i&&d.checked<=started&&started-d.checked<age)))){
+      // Local mode can verify new dates in its own fresh Chrome context.
+      // This request contains no API key or private account information.
+      rows.forEach(r=>{if(!r.quote)r.phase="schedule";});emit();
+      try{
+        const res=await fetch("/check/calendar",{method:"POST",body:JSON.stringify({dates}),signal,credentials:"omit",redirect:"error",cache:"no-store"});
+        if(res.ok)calendar=[...live.readDays((await res.json()).calendar,dates),...calendar];
+      }catch{if(signal?.aborted)throw error("cancelled");}
+    }
     const groups=[];
     for(const date of dates){
       const [depart,back]=date.split("/"),d={depart,back};
       const target=rows.filter(r=>r.date===date&&!r.quote);
       if(!target.length)continue;
-      const parser=parserFor(calendar,d,started);
+      const parser=parserFor(calendar,d,Date.now());
       if(!parser){target.forEach(r=>r.phase="unmatched");problem="timetable";continue;}
       groups.push({d,parser,target});
     }
     if(!groups.length)return state("done");
     emit();
-    const {available,lanes}=await quota(key,signal,fetchImpl);
+    const {available,lanes}=await quota(key,signal,fetchImpl,provider);
     remaining=Math.min(available,limit(cap,10),groups.length*5);
     if(remaining<2)throw error("quota");
     const query=async(d,token)=>{
@@ -96,7 +111,7 @@ globalThis.hanedaPersonalAPI=(()=>{
       remaining--;used++;
       const since=Date.now();
       const url=source.buildSearchURL({name:"searchapi"},d,token);
-      const json=await fetchData(key,url,signal,fetchImpl);
+      const json=await fetchData(key,url,signal,fetchImpl,provider==="serpapi"?{pair:d.depart+"/"+d.back,token}:null);
       source.validateScope(json,d,since);
       const created=json.search_metadata?.created_at;
       if(created&&Date.parse(created)<since-1000)throw error("stale");

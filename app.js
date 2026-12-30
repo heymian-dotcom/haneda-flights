@@ -59,7 +59,7 @@
     if(q)u.searchParams.set("flight",q.id);
     const title="羽田便 · 香港來回東京羽田";
     const text=q?md(q.legs[0].date)+"去，"+md(q.legs[1].date)+"返 · "+numbers(q)+(q.price?" · "+stamp(q.observedAt)+(checkout(q)?" 來回連稅":" 比價網參考")+" HK$"+cash(q.price)+"，以訂票頁為準。":" · 班表參考，未確認票價。"):title;
-    const url = u.protocol==="file:"?"https://heymian-dotcom.github.io/haneda-flights/"+u.search:u.href;
+    const url = u.protocol==="file:"||live.local?"https://heymian-dotcom.github.io/haneda-flights/"+u.search:u.href;
     if(navigator.share){
       try {await navigator.share({title,text,url});return;}catch(e){if(e.name==="AbortError")return;}
     }
@@ -266,7 +266,8 @@
     const quick=[...shortlist].sort((a,b)=>a.p.leave-b.p.leave||(a.price??Infinity)-(b.price??Infinity)||Math.abs(a.days-10)-Math.abs(b.days-10));
     const ready=sorted.length||quick.length?sorted:all.filter(q=>q.price&&!q.previousFlight&&within(q)).sort((a,b)=>a.price-b.price);
     const featured=[...live.pick(quoted.filter(recommended)),...live.pick(quoted)].map(p=>p.q);
-    const picks=[...featured,ready[0],quick.find(q=>!ready[0]||pair(q)!==pair(ready[0])),...ready,...quick].filter(Boolean);
+    const lowest=ready.find(checkout)||ready[0];
+    const picks=[lowest,...featured,quick.find(q=>!lowest||pair(q)!==pair(lowest)),...ready,...quick].filter(Boolean);
     const keys=[...new Set(picks.map(pair))].slice(0,2);
     if(keys.length)return keys;
     const possible=dateKeys.filter(d=>(!filters.out||d.startsWith(filters.out))&&(!filters.back||d.endsWith(filters.back)));
@@ -352,7 +353,7 @@
   }
   function backgroundInfo(){
     const panel=$("#daily"),log=data.log;
-    panel.hidden=!log||!!trip||busy||liveView;
+    panel.hidden=live.local||!log||!!trip||busy||liveView;
     if(panel.hidden)return;
     const states=log.results.filter(d=>!d.evening).flatMap(d=>Object.values(d.status));
     const extra=log.results.find(d=>d.evening);
@@ -408,14 +409,21 @@
     const pool=current.length?current:checked.length?checked:waitingFor;
     const chosen=pool.some(checkout)?pool.filter(checkout):pool;
     const cards=live.pick(chosen);
+    // The latest rotating check may concern more expensive dates. Keep
+    // a previously cheaper receipt visible and put it in the next refresh.
+    if(!liveView&&!busy&&!trip&&cards.length){
+      const cheaper=eligible.filter(q=>checkout(q)&&!chosen.includes(q)&&q.price<cards[0].q.price)
+        .sort((a,b)=>a.price-b.price||b.observedAt-a.observedAt)[0];
+      if(cheaper)cards.splice(1,cards.length===3?1:0,{q:cheaper,tag:"上次更平"});
+    }
     const past=!!failure&&!busy&&!active.length||!current.length&&(busy||!recent.length||liveView);
     const title=onlySaved?"收藏航班":filters.op?(opName(filters.op)+"精選"):past?"上次核實嘅選擇":"低價推介";
     $("#pickTitle").textContent=trip?.visit?"東京行程推介":trip?"自訂行程":cards.length?title:"精選來回";
     $("#pickIntro").textContent=past?(busy?"上次連稅價 · 覆核中":"上次連稅價 · 請留意查價時間"):busy&&active.length?"今輪連稅價 · 陸續更新":rules.allowWFH?"來回連稅 · 已計年假同 WFH":"來回連稅 · 已計年假";
     if(cards.some(({q})=>q.source==="google"))$("#pickIntro").textContent="參考價未經售票頁核實";
-    let html=cards.map(({q,tag})=>proposal(q,tag==="已核價"&&past?"上次報價":tag,cards[0].q,past)).join("");
+    let html=cards.map(({q,tag})=>proposal(q,tag==="已核價"&&past?"上次報價":tag,cards[0].q,past||tag==="上次更平")).join("");
     if(chosen.length&&cards.length<3&&(busy||!liveView)){
-      const backup=eligible.filter(q=>!chosen.includes(q)&&!currentRows().some(r=>r.op===q.op&&r.date===pair(q)&&r.quote));
+      const backup=eligible.filter(q=>!chosen.includes(q)&&!cards.some(c=>c.q===q)&&!currentRows().some(r=>r.op===q.op&&r.date===pair(q)&&r.quote));
       const pending=q=>busy&&queries.includes(pair(q));
       const next=[...live.pick(backup.filter(pending)),...live.pick(backup.filter(q=>!pending(q)))];
       for(const {q} of next.slice(0,3-cards.length))html+=proposal(q,pending(q)?"待覆核":"上次報價",null,true);
@@ -449,7 +457,7 @@
   function statusPanel(){
     const bar=$("#refresh");
     bar.disabled=busy;
-    bar.innerHTML=(busy?'<span class="loader"></span>':icon("refresh",17))+(busy?"查價中":"即時查四間");
+    bar.innerHTML=(busy?'<span class="loader"></span>':icon("refresh",17))+(busy?"查價中":profile?.mode()==="first"?"私人查四間":"即時查四間");
     const rows=currentRows(),dates=busy||liveView?queries:eligibleDates();
     bar.title="查價日期 "+dates.map(s=>s.split("/").map(short).join(" – ")).join("、");
     const complete=rows.filter(x=>!live.ongoing.includes(x.phase)).length;
@@ -655,7 +663,15 @@
         // If the live job returned only a subset, its newly checked
         // calendars may now cover a previously unseen date pair.
         if(!privateOnly&&!publicFailure)await readEarlier(queries,time,obsolete);
+        // The downloaded desktop board can be weeks old. Load exactly the
+        // missing timetables locally before spending any personal quota.
+        if(live.local&&!obsolete()&&queries.some(pair=>pair.split("/").some((date,i)=>
+          !data.calendar.some(d=>d.date===date&&d.i===i&&Date.now()-d.checked<86400000&&d.rows?.length)))){
+          const days=await live.localCalendar(queries).catch(()=>[]);
+          if(!obsolete())mergeCalendar(days);
+        }
         if(obsolete())return;
+        if(document.hidden||profile.mode()!==personal)throw Error("cancelled");
         usingPrivate=true;waiting=false;statusPanel();
         try{
           const result=await profile.check({dates:queries,time,calendar:data.calendar,previous:currentRows(),update});

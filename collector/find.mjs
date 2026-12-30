@@ -2,12 +2,22 @@
 // An ephemeral browser context is closed after the batch. No passenger or payment step.
 import "../times.js"
 import {existsSync} from "node:fs"
+import {homedir} from "node:os"
+import {join} from "node:path"
 import {cards,blocked,calendarDate,compact,itinerary,isPair,makeLeg,sellerData,sellerRow,skyURL,tables,saleQuote} from "./browser.ts"
 import {code} from "./operator.ts"
 import {sameLeg,localDay} from "./segments.ts"
+export function chromePath(){
+ const roots=[process.env.PROGRAMFILES,process.env["PROGRAMFILES(X86)"],process.env.LOCALAPPDATA].filter(Boolean)
+ const candidates=process.platform==="win32"?roots.flatMap(r=>[join(r,"Google","Chrome","Application","chrome.exe"),join(r,"Microsoft","Edge","Application","msedge.exe")]):
+   process.platform==="darwin"?["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome","/Applications/Chromium.app/Contents/MacOS/Chromium",
+    join(homedir(),"Applications","Google Chrome.app","Contents","MacOS","Google Chrome")]:
+   ["/usr/bin/chromium","/usr/bin/google-chrome","/usr/bin/chromium-browser","/usr/bin/google-chrome-stable"]
+ return process.env.CHROMIUM_PATH||candidates.find(existsSync)
+}
 export async function launch(){
  const {chromium}=await import("playwright-core")
- const executablePath=process.env.CHROMIUM_PATH||["/usr/bin/chromium","/usr/bin/google-chrome"].find(existsSync)
+ const executablePath=chromePath()
  return chromium.launch({executablePath,headless:true,args:["--blink-settings=imagesEnabled=false"],timeout:25000})
 }
 class Missing extends Error {constructor(reason){super(reason);this.reason=reason}}

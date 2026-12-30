@@ -1,6 +1,7 @@
 "use strict";
 window.liveFares=(()=>{
-  const endpoint="https://haneda-live-fares.naoiyuki.chatgpt.site";
+  const local=globalThis.location?.hostname==="127.0.0.1"&&globalThis.document?.querySelector('meta[name="haneda-local"]')?.content==="v1";
+  const endpoint=local?location.origin+"/check":"https://haneda-live-fares.naoiyuki.chatgpt.site";
   const operators=["UO","CX","JL","NH"];
   const phases={
     waiting:"等候查價",retry:"重新核對",search:"搜尋直航",airline:"篩選班次",flights:"核對班號",checkout:"核實連稅價",schedule:"對照班表",reference:"比價網參考",
@@ -93,7 +94,7 @@ window.liveFares=(()=>{
     return {id:res.id,started:res.started,updated:res.updated,status:res.status,dates:res.dates,...time?{time}:{},rows};
   }
   async function request(path,method="GET",body){
-    const ctrl=new AbortController(),stop=setTimeout(()=>ctrl.abort(),path==="/recent"?3800:15000);
+    const ctrl=new AbortController(),stop=setTimeout(()=>ctrl.abort(),path==="/recent"?3800:path==="/calendar"?105000:15000);
     try{
       const response=await fetch(endpoint+path,{method,body,cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:ctrl.signal});
       const data=await response.json();
@@ -225,6 +226,11 @@ window.liveFares=(()=>{
     const rows=history(x.rows,dates).filter(r=>(!time||globalThis.hanedaTimes.matches(r.quote.legs,time))&&
       (!exact||r.quote.legs.map(l=>l.date+"-"+l.number).join("_")===exact));
     return {rows,calendar:readDays(x.calendar,dates),online:x.online===true,busy:x.busy===true,active:x.active?parse(x.active,dates,time):null};
+  }
+  async function localCalendar(dates){
+    if(!local)return [];
+    const x=await request("/calendar","POST",JSON.stringify({dates}));
+    return readDays(x.calendar,dates);
   }
   function readDays(input,dates,now=Date.now()){
     if(!Array.isArray(input)||input.length>4)return [];
@@ -370,5 +376,5 @@ window.liveFares=(()=>{
     for(const q of price)if(!result.some(x=>x.q.days===q.days))push(q,"另一行程");
     return result;
   }
-  return {run,restore,remember,operators,ongoing,phases,latest,onBoard,serviceMap,publishedAfter,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked,googleFlightsURL};
+  return {local,localCalendar,readDays,run,restore,remember,operators,ongoing,phases,latest,onBoard,serviceMap,publishedAfter,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked,googleFlightsURL};
 })();
