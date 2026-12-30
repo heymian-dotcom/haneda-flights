@@ -38,16 +38,17 @@ jobs:
         run: |
           code=0
           if [ -n "$INPUT_DATES" ]; then
-            # shellcheck disable=SC2086
-            node collector/refresh.mjs $INPUT_DATES || code=$?
+            read -ra pairs <<< "$INPUT_DATES"
+            node collector/refresh.mjs "${pairs[@]}" || code=$?
           else
             npm run refresh || code=$?
           fi
           if [ "$code" = 2 ]; then
-            echo "::notice::No new fare. Keeping the previous check times."
-            exit 0
+            echo "::warning::No new fare. Publishing coverage only."
+            echo "empty=yes" >> "$GITHUB_OUTPUT"
+          elif [ "$code" != 0 ]; then
+            exit "$code"
           fi
-          if [ "$code" != 0 ]; then exit "$code"; fi
           npm test
           echo "changed=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -60,6 +61,7 @@ jobs:
           retention-days: 1
     outputs:
       changed: ${{ steps.quotes.outputs.changed }}
+      empty: ${{ steps.quotes.outputs.empty }}
   publish:
     needs: verify
     if: needs.verify.outputs.changed == 'yes'
@@ -97,3 +99,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+      - name: Flag empty checks after publishing the failure details
+        if: needs.verify.outputs.empty == 'yes'
+        run: |
+          echo "::error::No new fares. See the coverage summary on the site. Old prices keep their timestamps."
+          exit 1
