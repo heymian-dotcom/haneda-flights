@@ -144,3 +144,27 @@ test("Do not mix operating airlines even if all three sources have the same mark
  for(const pair of [s.market,s.ticket,s.schedule])Object.assign(pair[1],{op:"JL",number:"JL29"})
  assert.equal(saleQuote(s,now),undefined)
 })
+
+import {reconcile,missingDates} from "./recovery.mjs"
+test("After a partial outage combine only complete evidence, prefer seller totals and keep missing dates",()=>{
+ const item=sale(),calendar=report().audit.calendar
+ const attempt=s=>({rows:[{op:"CX",date:first,phase:"verified",quote:saleQuote(s,now)}],sales:[s]})
+ const failed={rows:[{op:"CX",date:first,phase:"timeout"},{op:"NH",date:second,phase:"operator"}],sales:[]}
+ const google={...item,seller:"Google Flights",product:"Google Flights",price:1870,source:"google",observedAt:now-2000}
+ delete google.base
+ delete google.taxes
+ const dates=[first,second],valid=attempt(item)
+ for(const sequence of [[valid,failed,attempt(google)],[attempt(google),failed,valid]]){
+  const combined=reconcile(dates,sequence,calendar,started,now)
+  assert.equal(combined.rows.length,8)
+  assert.equal(combined.rows.filter(r=>r.quote).length,1)
+  assert.equal(combined.rows.find(r=>r.op==="NH"&&r.date===second).phase,"operator")
+  assert.deepEqual(combined.sales,[item])
+  assert.deepEqual(missingDates(dates,combined.rows),dates)
+ }
+ assert.deepEqual(reconcile(dates,[failed,attempt(google)],calendar,started,now).sales,[google])
+ assert.equal(reconcile(dates,[valid],calendar.slice(0,1),started,now).sales.length,0)
+ assert.equal(reconcile(dates,[valid],calendar,now+900000,now+900000).sales.length,0)
+ valid.rows[0].quote.price--
+ assert.equal(reconcile(dates,[valid],calendar,started,now).sales.length,0)
+})

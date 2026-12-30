@@ -169,3 +169,32 @@ test("Prefer an operating time from both days, without treating a time as flight
  assert.deepEqual(carrierOptions(list,d,"NH",days,now),[])
  assert.ok(!("number" in match))
 })
+
+import {emptyShell} from "./find.mjs"
+test("An unavailable airline list stops after a bounded retry instead of ten 55-second waits",async()=>{
+ assert.ok(emptyShell("Welcome"))
+ for(const s of ["Hong Kong (HKG)","Checking 2 of 4 providers","Loading results","Accept essential only"])assert.equal(emptyShell(s),false)
+ const calls=[]
+ const browser={newContext:async()=>({close:async()=>{}})}
+ const calendar=[out,back,back2].map((date,i)=>({i:i?1:0,date,checked:now,rows:[]}))
+ const reader=async()=>({close:async()=>{},read:async d=>{calls.push(d.back);return {reason:"unavailable",shared:true}}})
+ const result=await scan(browser,[pair,pair2],calendar,()=>{},{reader,pauseFor:async()=>{},archive:[]})
+ for(const d of [back,back2])assert.equal(calls.filter(x=>x===d).length,2)
+ assert.equal(result.rows.filter(r=>r.phase==="paused").length,4)
+ assert.equal(result.sales.length,0)
+})
+test("One rejected selection is discarded and retried once, a verification prompt is never retried",async()=>{
+ const calls=[]
+ const browser={newContext:async()=>({close:async()=>{}})}
+ const calendar=[out,back].map((date,i)=>({i,date,checked:now,rows:[]}))
+ const run=reason=>scan(browser,[pair],calendar,()=>{},{
+  reader:async()=>({close:async()=>{},read:async(d,op)=>{calls.push(op);return {reason:op==="CX"?reason:"notListed"}}}),
+  pauseFor:async()=>{},archive:[]
+ })
+ const outcome=await run("operator")
+ assert.equal(calls.filter(op=>op==="CX").length,2)
+ assert.equal(outcome.sales.length,0)
+ calls.length=0
+ await run("challenge")
+ assert.equal(calls.filter(op=>op==="CX").length,1)
+})

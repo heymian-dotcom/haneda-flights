@@ -218,3 +218,21 @@ test("scanGoogle skips without spending API credits when timetable is missing",a
  assert.equal(outcome.creditsUsed,0)
  assert.ok(outcome.rows.every(r=>r.phase==="unavailable"))
 })
+
+test("Never print provider data and never re-spend a credit for rejected, stale or incorrectly scoped searches",async()=>{
+ for(const [status,body] of [[401,{}],[429,{}],[200,{search_parameters:{currency:"USD"}}],[200,{search_metadata:{created_at:"2020-01-01"}}],[400,{error:"could contain a private value"}]]){
+  const logs=[]
+  let calls=0
+  const provider={name:"searchapi",key:"could contain a private value"}
+  const result=await scanGoogle([pair],calendar,{provider,log:(...msg)=>logs.push(msg),maxCalls:2,fetchImpl:async (url,options)=>{
+    assert.equal(url.searchParams.has("api_key"),false)
+    assert.equal(options.headers.Authorization,"Bearer "+provider.key)
+    calls++
+    return {ok:status===200,status,text:async()=>JSON.stringify(body)}
+  }})
+  assert.equal(calls,1)
+  assert.equal(result.budgetLeft,1)
+  assert.equal(result.sales.length,0)
+  assert.equal(JSON.stringify(logs).includes(provider.key),false)
+ }
+})

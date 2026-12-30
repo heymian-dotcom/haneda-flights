@@ -2,10 +2,11 @@ import {combine,saveBoard,readBoard} from "./board.mjs"
 import {launch,publicContext,operating,reason} from "./find.mjs"
 import {detectProvider,scanGoogle} from "./google.mjs"
 import {scan,validPairs} from "./scan.mjs"
-import {localDay,plus,sameLeg} from "./segments.ts"
+import {localDay,plus} from "./segments.ts"
 import {previous,publish,summary} from "./publish.mjs"
 import {plan,summarize,eveningHours,eveningPair} from "./maintenance.mjs"
 import {service} from "./service.mjs"
+import {missingDates,reconcile} from "./recovery.mjs"
 import {setTimeout as wait} from "node:timers/promises"
 
 const began=Date.now(),until=began+24*60000
@@ -25,9 +26,9 @@ if(!dates.length||dates.length>12||new Set(dates).size!==dates.length||!dates.ev
 const ci=process.env.GITHUB_ACTIONS==="true"
 const manual=!ci||process.env.GITHUB_EVENT_NAME==="workflow_dispatch"||requested.length>0
 const batches=[]
-for(let i=0;i<dates.length;i+=2)batches.push(dates.slice(i,i+2))
+for(let i=0;i<dates.length;i+=2)batches.push(dates.slice(i,i+2).sort())
 let browser,halt=false,remote=ci,evening
-const rows=[],receipts=[]
+const attempts=[]
 const log=(...values)=>console.log(...values,Math.round((Date.now()-began)/1000),"s")
 const open=async()=>browser??=await launch()
 
@@ -62,7 +63,7 @@ async function direct(batch){
        log("Stage",phase)
      }
    },{maxScheduleAge:18*3600000})
-   if(!stage.has("airline")&&outcome.rows.every(r=>r.phase==="timeout"||r.phase==="unavailable")){
+   if(!stage.has("airline")&&outcome.rows.every(r=>["timeout","unavailable","paused"].includes(r.phase))){
      log("Search did not load in either lane. No repeated requests.")
      halt=true
    }
@@ -84,62 +85,52 @@ async function run(batch){
  }
  return direct(batch)
 }
+const combined=()=>reconcile(dates,attempts,board.calendar,began)
+function keep(outcome){
+ combine(board,outcome.calendar)
+ attempts.push(outcome)
+ for(const r of outcome.rows)console.log(...r.date.split("/"),r.op,r.phase,r.quote?.price||"")
+}
 try{
  if(ci&&!requested.length){
    try{combine(board,await discover())}catch{log("Timetable sample unavailable")}
  }
- if(googleProvider){
-   log("Checking Google Flights via",googleProvider.name,...dates)
-   const outcome=await scanGoogle(dates,board.calendar,{provider:googleProvider,open,manual,log})
-   combine(board,outcome.calendar)
-   for(const r of outcome.rows){
-     const [depart,back]=r.date.split("/")
-     console.log(depart,back,r.op,r.phase,r.quote?.price||"")
-   }
-   log("Google Flights credits used",outcome.creditsUsed,"budget left",outcome.budgetLeft)
-   rows.push(...outcome.rows)
-   receipts.push(...outcome.sales)
- }else{
-   for(const batch of batches){
-     if(halt||until-Date.now()<120000)break
-     log("Checking",...batch)
-     let outcome
-     try{outcome=await run(batch)}
-     catch{log("Check stopped before completion");break}
-     if(!outcome)break
-     combine(board,outcome.calendar)
-     for(const r of outcome.rows){
-       const [depart,back]=r.date.split("/")
-       console.log(depart,back,r.op,r.phase,r.quote?.price||"")
-       if(["challenge","paused"].includes(r.phase))halt=true
-     }
-     rows.push(...outcome.rows)
-     receipts.push(...outcome.sales)
-     if(!halt&&batch!==batches.at(-1))await wait(1800)
-   }
-   // One extra public work-friendly date only after all unrestricted
-   // comparisons, with time remaining and no visitor waiting for a slot.
-   // A restricted search can never replace an active all-day observation.
-   if(remote&&!halt&&!requested.length&&receipts.length&&until-Date.now()>360000){
-     const extra=eveningPair(previous(),board.log,dates,began)
-     if(extra)try{
-       log("Checking evening hours",extra)
-       const found=await service([extra],until,{time:eveningHours,waitLimit:0})
-       combine(board,found.calendar)
-       for(const r of found.rows)console.log(...r.date.split("/"),r.op,r.phase,r.quote?.price||"")
-       dates.push(extra)
-       evening=extra
-       rows.push(...found.rows)
-       receipts.push(...found.sales)
-     }catch{log("Additional evening check unavailable")}
-   }
+ // Try the checkout first. A browser outage must not stop the independent
+ // quota-limited provider, and a provider error cannot suppress receipts.
+ for(const batch of batches){
+   if(halt||until-Date.now()<120000)break
+   log("Checking",...batch)
+   let outcome
+   try{outcome=await run(batch)}
+   catch{log("Browser interrupted");break}
+   if(!outcome)break
+   keep(outcome)
+   if(outcome.rows.some(r=>["challenge","paused"].includes(r.phase)))halt=true
+   if(!halt&&batch!==batches.at(-1))await wait(1800)
+ }
+ if(googleProvider&&until-Date.now()>75000){
+   const checked=combined().rows,needed=missingDates(dates,checked)
+   if(needed.length)try{
+     log("Checking missing prices via",googleProvider.name,...needed)
+     const outcome=await scanGoogle(needed,board.calendar,{provider:googleProvider,open,manual,log,
+       skip:checked.filter(r=>r.quote),until})
+     keep(outcome)
+     log("Google Flights searches attempted",outcome.creditsUsed,"budget left",outcome.budgetLeft)
+   }catch{log("Comparison provider unavailable. Keeping independent results.")}
+ }
+ // A restricted search can never replace an unrestricted observation.
+ if(remote&&!halt&&!requested.length&&combined().sales.length&&until-Date.now()>360000){
+   const extra=eveningPair(previous(),board.log,dates,began)
+   if(extra)try{
+     log("Checking evening hours",extra)
+     const found=await service([extra],until,{time:eveningHours,waitLimit:0})
+     keep(found)
+     dates.push(extra)
+     evening=extra
+   }catch{log("Additional evening check unavailable")}
  }
 }finally{await browser?.close().catch(()=>{})}
-const current=receipts.filter(s=>s.ticket.every((l,i)=>{
- const day=board.calendar.find(x=>x.date===l.date&&x.i===i)
- return day?.rows.filter(r=>sameLeg(l,r)).length===1
-}))
-for(const r of rows)if(r.quote&&!current.some(s=>s.observedAt===r.quote.observedAt&&s.ticket.every((l,i)=>sameLeg(l,r.quote.legs[i]))))r.phase="unmatched"
+const {rows,sales:current}=combined()
 const report=summarize(board,initial,dates,rows,began,Date.now(),evening)
 const changed=board.calendar.filter(x=>x.checked>=began)
 if(current.length)summary(publish(current))
@@ -151,4 +142,4 @@ if(!current.length){
  if(ci)console.log("::warning::No fresh fare receipts. See the public coverage summary.")
 }
 if(ci||current.length||changed.length)saveBoard(board)
-else process.exitCode=2
+if(!current.length)process.exitCode=2

@@ -52,15 +52,27 @@ export function readiness(text){
    " cards="+(text.match(/Flight option \d+:/gi)||[]).length+" characters="+text.length
 }
 // A settled result is the first source of dates, not of sale totals.
+// All four airlines share this first document. A stalled shell with no
+// route, loading indicator or options is not four separate carrier errors.
+export function emptyShell(text){
+ return text.length<720&&!/Hong Kong \(HKG\)|Tokyo \(HND\)|flight option|checking \d+ of|loading (?:flights|results)|results sorted|accept essential only/i.test(text)
+}
 async function search(page,d,returning=false){
  if(!returning)await open(page,skyURL(d),"skyscanner.com.hk")
  const start=Date.now()
- let sorted=false,consented=false,before="",stableSince=0,diagnostic=""
+ let sorted=false,consented=false,before="",stableSince=0,diagnostic="",emptySince=0
  while(Date.now()-start<(returning?7800:55000)){
   await page.waitForTimeout(450)
   const s=await visible(page)
   if(!host(page,"skyscanner.com.hk"))fail("unavailable")
   if(process.env.GITHUB_ACTIONS)diagnostic=readiness(s)
+  if(!returning&&emptyShell(s)){
+   emptySince||=Date.now()
+   if(Date.now()-emptySince>=15000){
+    if(diagnostic)console.log("No search results document:",diagnostic)
+    fail("unavailable")
+   }
+  }else emptySince=0
   if(!consented){
    const essential=page.getByText("Accept essential only",{exact:true}).filter({visible:true}).first()
    if(await essential.isVisible()){
@@ -135,7 +147,7 @@ async function providers(p,d,card,referenceOnly=false){
     // Some detail pages paint the title before the return leg. Give the
     // same page a bounded moment to settle. Never accept incomplete evidence.
     if(!incompleteAt)incompleteAt=Date.now()
-    if(Date.now()-incompleteAt<2000)continue
+    if(Date.now()-incompleteAt<5000)continue
     fail("operator")
   }
   incompleteAt=0
@@ -412,6 +424,7 @@ export async function makeReader(browser){
  const read=async (d,op,show=()=>{},calendar=[],time)=>{
   if(!isPair(d,localDay(Date.now()))||!Object.hasOwn(labels,op))return {reason:"expired"}
   const dates=d.depart+"/"+d.back
+  let reachedList=false
   try{
    show("search")
    let list
@@ -427,6 +440,7 @@ export async function makeReader(browser){
     page=await ctx.newPage()
     list=await search(page,d)
    }
+   reachedList=true
    show("airline")
    const item=await selectCarrier(page,d,op,list,calendar,time)
    show("flights")
@@ -441,7 +455,7 @@ export async function makeReader(browser){
   }catch(e){
    const code=reason(e)==="unavailable"&&e?.name==="TimeoutError"?"timeout":reason(e)
    await reset()
-   return {reason:code}
+   return {reason:code,shared:!reachedList&&["timeout","unavailable"].includes(code)}
   }
  }
  return {read,close:()=>ctx.close().catch(()=>{})}

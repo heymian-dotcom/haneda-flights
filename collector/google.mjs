@@ -18,9 +18,11 @@ export function detectProvider(env=process.env){
 }
 
 function cleanError(err){
- const msg=String(err?.message||err||"request failed")
- return msg.replace(/([?&]api_key=)[^&\s]+/gi,"$1REDACTED")
+ // Never forward a provider message, URL, credential or token to Actions.
+ return ["quota","auth","stale","scope","invalid"].includes(err?.code)?err.code:
+   err?.name==="TimeoutError"?"timeout":"unavailable"
 }
+const fault=code=>Object.assign(Error(code),{code})
 
 // Compute a safe search budget for this run so the free monthly allowance
 // (250 searches/month on SerpApi) lasts the entire billing cycle at $0.
@@ -108,15 +110,20 @@ function hasCodeshareWarning(item,flight,op){
 }
 
 export function parseLegOption(item,d,i){
- if(!item||typeof item!=="object"||item.separate_tickets===true)return null
+ if(!item||typeof item!=="object"||item.separate_tickets||item.self_transfer||item.is_split_ticket)return null
+ if(item.currency&&item.currency!=="HKD"||item.extensions!==undefined&&!Array.isArray(item.extensions))return null
  if(item.type&&!/^round.?trip$/i.test(String(item.type)))return null
  if(!Array.isArray(item.flights)||item.flights.length!==1)return null
  if(Array.isArray(item.layovers)&&item.layovers.length>0)return null
  const flight=item.flights[0]
  if(!flight||typeof flight!=="object")return null
+ if(flight.extensions!==undefined&&!Array.isArray(flight.extensions)||flight.is_codeshare||flight.codeshare||
+    flight.technical_stops?.length||flight.stops?.length||Number(flight.stops)>0)return null
  if(flight.travel_class&&!/^economy$/i.test(String(flight.travel_class)))return null
  const op=code(String(flight.airline||""))
  if(!op||!carriers.includes(op))return null
+ if([flight.operating_airline,flight.operating_carrier,flight.operated_by].some(name=>name!==undefined&&
+    (typeof name!=="string"||code(name)!==op)))return null
  if(hasCodeshareWarning(item,flight,op))return null
  const dep=splitDateTime(flight.departure_airport)
  const arr=splitDateTime(flight.arrival_airport)
@@ -126,7 +133,7 @@ export function parseLegOption(item,d,i){
  const duration=typeof flight.duration==="number"&&Number.isInteger(flight.duration)?flight.duration:undefined
  const leg=makeLeg(d,i,String(flight.flight_number||""),op,dep.time,arr.time,duration)
  if(!leg||arr.date!==leg.arrive)return null
- const price=typeof item.price==="number"?Math.round(item.price*100)/100:NaN
+ const price=item.price
  if(!validAmount(price))return null
  return {
   leg,op,price,
@@ -164,6 +171,7 @@ function buildSearchURL(provider,d,departureToken,deepSearch){
   u.searchParams.set("stops","1")
   u.searchParams.set("sort_by","2")
   u.searchParams.set("show_hidden","true")
+  u.searchParams.set("no_cache","true")
   if(deepSearch)u.searchParams.set("deep_search","true")
  }else{
   u.searchParams.set("flight_type","round_trip")
@@ -173,31 +181,34 @@ function buildSearchURL(provider,d,departureToken,deepSearch){
   u.searchParams.set("show_cheapest_flights","true")
  }
  if(departureToken)u.searchParams.set("departure_token",departureToken)
- u.searchParams.set("api_key",provider.key)
+ if(isSerp)u.searchParams.set("api_key",provider.key)
  return u
 }
 
-async function queryFlights(provider,d,departureToken,{fetchImpl=fetch,deepSearch=true}={}){
- const attempt=async deep=>{
+async function queryFlights(provider,d,departureToken,{fetchImpl=fetch,deepSearch=true,until=Infinity}={}){
+ const deep=provider.name==="serpapi"&&deepSearch
   const u=buildSearchURL(provider,d,departureToken,deep)
-  const res=await fetchImpl(u,{signal:AbortSignal.timeout(deep?48000:30000),cache:"no-store",redirect:"error"})
+  const headers=provider.name==="searchapi"?{Authorization:"Bearer "+provider.key}:{}
+  const start=Date.now()
+  const res=await fetchImpl(u,{headers,signal:AbortSignal.timeout(Math.max(1,Math.min(until-start,deep?48000:30000))),cache:"no-store",redirect:"error"})
+  if([401,403].includes(res.status))throw fault("auth")
+  if([402,429].includes(res.status))throw fault("quota")
   const text=await res.text()
   let data
-  try{data=JSON.parse(text)}catch{throw Error("invalid response "+res.status)}
+  try{data=JSON.parse(text)}catch{throw fault("invalid")}
   if(!res.ok||data?.error){
    const msg=String(data?.error||"HTTP "+res.status)
    if(/out of searches|quota|limit reached|payment required/i.test(msg))throw Object.assign(Error("quota"),{code:"quota"})
-   throw Error(msg)
+   throw fault("invalid")
   }
+  const params=data?.search_parameters||{}
+  for(const [k,v] of Object.entries({currency:"HKD",departure_id:"HKG",arrival_id:"HND",
+    outbound_date:d.depart,return_date:d.back,adults:"1",children:"0",infants:"0"})){
+    if(params[k]!=null&&String(params[k])!==v)throw fault("scope")
+  }
+  const stamp=data?.search_metadata?.created_at
+  if(stamp!=null&&(!Number.isFinite(Date.parse(stamp))||Date.parse(stamp)<start-30000||Date.parse(stamp)>Date.now()+30000))throw fault("stale")
   return data
- }
- try{
-  return await attempt(provider.name==="serpapi"&&deepSearch)
- }catch(e){
-  if(e?.code==="quota"||provider.name!=="serpapi"||!deepSearch)throw e
-  // Failed deep_search requests cost 0 credits on SerpApi; retry standard mode once.
-  return attempt(false)
- }
 }
 
 function scheduleMatch(calendar,leg,i,now){
@@ -230,6 +241,8 @@ export async function scanGoogle(dates,existing,options={}){
  if(!provider)throw Error("Missing Google Flights API key")
  const fetchImpl=options.fetchImpl??fetch
  const log=options.log??(()=>{})
+ const until=options.until??Infinity
+ const skipped=(date,op)=>options.skip?.some(r=>r.date===date&&r.op===op)
  const now=options.now??Date.now()
  const deepSearch=options.deepSearch??(process.env.GOOGLE_FLIGHTS_DEEP_SEARCH!=="0")
  const maxCallsEnv=Number(process.env.GOOGLE_FLIGHTS_MAX_CALLS)
@@ -297,11 +310,11 @@ export async function scanGoogle(dates,existing,options={}){
    for(const op of carriers)rows.push({date:pair,op,phase:"expired"})
    continue
   }
-  if(quotaExhausted||budget<2){
+  if(quotaExhausted||budget<2||until-Date.now()<20000||carriers.every(op=>skipped(pair,op))){
    for(const op of carriers)rows.push({date:pair,op,phase:"skipped"})
    continue
   }
-  await ensureTimetable(d)
+  try{await ensureTimetable(d)}catch{log("Timetable unavailable",pair)}
   const checkAt=Date.now()
   const hasDays=[depart,back].every((date,i)=>calendar.some(x=>x.i===i&&x.date===date&&x.checked<=checkAt&&checkAt-x.checked<DAY&&x.rows.length>0))
   if(!hasDays){
@@ -311,11 +324,11 @@ export async function scanGoogle(dates,existing,options={}){
   }
   let outboundJson
   try{
-   outboundJson=await queryFlights(provider,d,"",{fetchImpl,deepSearch})
    creditsUsed++
    budget--
+   outboundJson=await queryFlights(provider,d,"",{fetchImpl,deepSearch,until})
   }catch(e){
-   if(e?.code==="quota")quotaExhausted=true
+   if(["quota","auth"].includes(e?.code))quotaExhausted=true
    log("Google Flights outbound error",pair,cleanError(e))
    for(const op of carriers)rows.push({date:pair,op,phase:quotaExhausted?"paused":"unavailable"})
    continue
@@ -326,7 +339,7 @@ export async function scanGoogle(dates,existing,options={}){
   const byCarrier=new Map(),unmatchedOps=new Set()
   const matchTime=Date.now()
   for(const opt of outbound){
-   if(!opt.departureToken)continue
+   if(!opt.departureToken||skipped(pair,opt.op))continue
    if(!scheduleMatch(calendar,opt.leg,0,matchTime)){
     unmatchedOps.add(opt.op)
     continue
@@ -339,7 +352,7 @@ export async function scanGoogle(dates,existing,options={}){
   const ranked=[...byCarrier.entries()].sort((a,b)=>a[1].price-b[1].price).map(([op])=>op)
   const doneOps=new Set()
   for(const op of ranked){
-   if(quotaExhausted||budget<1){
+   if(quotaExhausted||budget<1||until-Date.now()<5000){
     rows.push({date:pair,op,phase:"skipped"})
     doneOps.add(op)
     continue
@@ -347,17 +360,26 @@ export async function scanGoogle(dates,existing,options={}){
    const chosen=byCarrier.get(op)
    let returnJson
    try{
-    returnJson=await queryFlights(provider,d,chosen.departureToken,{fetchImpl,deepSearch})
     creditsUsed++
     budget--
+    returnJson=await queryFlights(provider,d,chosen.departureToken,{fetchImpl,deepSearch,until})
    }catch(e){
-    if(e?.code==="quota")quotaExhausted=true
+    if(["quota","auth"].includes(e?.code))quotaExhausted=true
     log("Google Flights return error",pair,op,cleanError(e))
     rows.push({date:pair,op,phase:quotaExhausted?"paused":"unavailable"})
     doneOps.add(op)
     continue
    }
-   const returns=parseFlightsResponse(returnJson,d,1).filter(r=>r.op===op)
+   if(returnJson.selected_flights!=null){
+    const flights=returnJson.selected_flights
+    const selected=Array.isArray(flights)&&flights.length===1&&parseLegOption({...flights[0],price:chosen.price},d,0)
+    if(!selected||!sameLeg(selected.leg,chosen.leg)){
+     rows.push({date:pair,op,phase:"unmatched"})
+     doneOps.add(op)
+     continue
+    }
+   }
+   const returns=parseFlightsResponse(returnJson,d,1).filter(r=>r.op===op&&r.bookingToken)
    const checkNow=Date.now()
    let verified=null
    for(const ret of returns){
@@ -373,7 +395,7 @@ export async function scanGoogle(dates,existing,options={}){
    doneOps.add(op)
   }
   for(const op of carriers){
-   if(!doneOps.has(op))rows.push({date:pair,op,phase:unmatchedOps.has(op)?"unmatched":"notListed"})
+   if(!doneOps.has(op))rows.push({date:pair,op,phase:skipped(pair,op)?"skipped":unmatchedOps.has(op)?"unmatched":"notListed"})
   }
  }
  return {sales,calendar,rows,creditsUsed,budgetLeft:budget}

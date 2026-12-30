@@ -69,7 +69,7 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
  const {time}=options
  if(!globalThis.hanedaTimes.validSearch(time,dates))throw Error("Invalid clock ranges")
  const calendar=[...existing],sales=[]
- const opened=Date.now(),retried=new Set()
+ const opened=Date.now(),retried=new Set(),failedLists=new Map()
  const groups=priorities(dates,options.archive??previous(),time),rows=groups.flat()
  const progress=()=>report({rows:structuredClone(rows)})
  let halt=false
@@ -126,14 +126,31 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
      catch{result={reason:"unavailable"}}
      if(result.reason){
        if(result.reason==="challenge")halt=true
+       // Only one re-open for the same unavailable flight list. Retry
+       // after a short backoff, never on a challenge or a sold-out fare.
+       if(!halt&&result.shared){
+         const failures=(failedLists.get(row.date)||0)+1
+         failedLists.set(row.date,failures)
+         if(failures>=2){
+           for(const sibling of group)if(["waiting","retry"].includes(sibling.phase))sibling.phase="paused"
+           change(row,result.reason)
+           return
+         }
+         await pauseFor(1800)
+       }
        if(!halt&&outsideHours(calendar,row.date,row.op,time)){
          change(row,"window")
          continue
        }
-       const retry=!halt&&result.reason==="timeout"&&!retried.has(row)&&Date.now()-opened<500000&&retried.size<2
+       // A card can change between selection and checkout. Discard it
+       // entirely, then allow one clean selection after the other carriers.
+       // Both flight numbers still need an independent timetable match.
+       const retry=!halt&&!result.shared&&["timeout","operator","expired"].includes(result.reason)&&
+         !retried.has(row)&&Date.now()-opened<500000&&retried.size<2
        if(retry)retried.add(row)
        change(row,retry?"retry":result.reason)
      }else{
+       failedLists.delete(row.date)
        change(row,"schedule")
        await schedules[index]
        const verified=confirm(result,calendar,row.op)
