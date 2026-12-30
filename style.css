@@ -891,3 +891,69 @@ main.wide{padding-top:1.1rem}
  .sheetFoot{flex-wrap:wrap;gap:.55rem}
  .sheetFoot .secondary{min-height:40px;font-size:.86rem;padding-inline:.7rem}
 }
+
+/* Local settings stay off the recommendation view. */
+#mine{position:relative;color:var(--ink)}
+#mine.enabled:after{content:"";position:absolute;top:9px;right:-1px;width:6px;height:6px;border-radius:50%;background:var(--green)}
+#runRecovery .plain,.mine .plain{color:var(--red)}
+#runRecovery .plain{min-height:32px;text-decoration:underline;text-underline-offset:3px}
+#runRecovery[hidden],#runFallback[hidden],.mine [hidden]{display:none}
+.mine{width:min(100% - 32px,510px)}
+.mine .sheetHead{border-bottom:0;padding-bottom:7px}
+.mineTabs{display:flex;gap:18px;padding:0 24px;border-bottom:1px solid var(--rule)}
+.mineTabs .plain{position:relative;color:var(--soft);flex:1;min-height:46px;font-size:.94rem}
+.mineTabs [aria-pressed=true]{color:var(--red)}
+.mineTabs [aria-pressed=true]:after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:currentColor;border-radius:4px}
+.mineBody{padding:21px 24px max(24px,env(safe-area-inset-bottom));min-height:265px}
+.mine .mineBody h3{font-size:1.04rem;line-height:1.4;margin:0}
+.mine .mineBody p{font-size:.9rem;color:var(--soft);line-height:1.65}
+.mine .mineBody .mineCopy{margin-top:9px}
+.mine .mineBody .mineFine{font-size:.83rem;margin-top:13px}
+.mineHeading,.mineOverview,.mineActions,.mineRows li{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mineHeading .plain,.mineOverview .plain{font-size:.86rem}
+.mineOverview{padding:13px 15px;border-radius:14px;background:#f6f7f7;margin-bottom:9px}
+.mineOverview p{margin-top:3px}
+.mineHeading+.mineOverview{margin-top:14px}
+.mineTag{border-radius:20px;font-size:.8rem;font-weight:600;color:var(--green);background:#e8f5ed;padding:3px 10px}
+.mineInput{display:flex;flex-direction:column;gap:7px;margin-top:16px;font-size:.9rem;font-weight:650}
+.mineInput input,.mineInput select{width:100%;max-width:100%;height:46px;padding:0 12px;font-size:1rem;color:var(--ink);background:white;border-radius:10px;border:1px solid #cdd4da;box-sizing:border-box;font-weight:500}
+.mineInput select{padding-right:3px}
+.mineCheck{display:flex;align-items:center;gap:9px;padding:12px 0 0;font-size:.9rem}
+.mineCheck input{margin:0;width:18px;height:18px;accent-color:var(--red)}
+.mineActions{margin-top:16px;flex-wrap:wrap;justify-content:flex-start;gap:10px 16px}
+.mineActions button{font-size:.9rem}
+.mineActions .plain{font-size:.86rem}
+.mineLink{display:inline-block;margin-top:13px;font-size:.87rem}
+.mineEmpty{margin:18px 0 8px;padding:12px 2px 20px;border-bottom:1px solid var(--rule)}
+.mineEmpty h3{padding-bottom:6px}
+.mineRows{padding:0;margin:0;list-style:none}
+.mineRows li{border-bottom:1px solid var(--rule);padding:14px 0}
+.mineRows small,.mineOverview p{font-size:.82rem!important;color:var(--muted)}
+.mineRows p{margin-top:4px}
+.mineRows button{font-size:.86rem;padding:.45rem .9rem;min-height:40px}
+.mine .mineBody #personalMessage{padding:10px 14px;border-radius:10px;background:var(--pink);font-size:.87rem;color:var(--red);margin:0 0 13px}
+.mine .mineBody #personalMessage.ok{color:var(--green);background:#e8f5ed}
+@media(max-width:630px){
+ nav{gap:.45rem}
+ nav .plain{padding-inline:.15rem}
+ nav #mine{min-width:37px}
+ nav #mine svg{display:none}
+ .mine{width:100%;max-width:100%}
+ .mineTabs{gap:7px;padding-inline:16px}
+ .mineTabs .plain{font-size:.88rem}
+ .mineBody{padding:17px 18px max(26px,env(safe-area-inset-bottom))}
+ .mineOverview{padding:12px}
+ .mineOverview .plain{font-size:.8rem}
+ .mineActions{gap:9px}
+}
+@media(max-width:430px){
+ nav .plain svg{display:none}
+ nav{gap:clamp(4px,2vw,10px)}
+ nav .count:empty{display:none}
+}
+@media(max-width:360px){
+ nav{gap:4px}
+ .nav .brand{gap:4px;font-size:1rem}
+ .nav .brandIcon{width:26px;height:26px}
+ nav .plain{font-size:.82rem}
+}

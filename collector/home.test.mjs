@@ -198,3 +198,36 @@ test("One rejected selection is discarded and retried once, a verification promp
  await run("challenge")
  assert.equal(calls.filter(op=>op==="CX").length,1)
 })
+test("A lost request acknowledgement rejoins the active job once and ignores old history",async()=>{
+ const previous=globalThis.fetch,paths=[],finished=receipt(pair,"CX")
+ const ticket={id:crypto.randomUUID(),dates:[pair],updated:now,started:finished.started,status:"running",rows:[]}
+ try{
+   globalThis.fetch=async(url)=>{
+     const path=new URL(url).pathname;paths.push(path)
+     if(path==="/search")throw TypeError("interrupted")
+     if(path==="/recent")return Response.json({dates:[pair],active:ticket,online:true,rows:[receipt(pair,"CX",999)]})
+     return Response.json({...ticket,status:"done",rows:[finished]})
+   }
+   const res=await live.run([pair],()=>{},null,{pause:async()=>{}})
+   assert.deepEqual(paths,["/search","/recent","/result"])
+   assert.equal(res.rows.find(r=>r.op==="CX").quote.price,finished.quote.price)
+   const count=paths.length
+   globalThis.fetch=async url=>{
+    const path=new URL(url).pathname;paths.push(path)
+    if(path==="/search")return Response.json({error:"offline"},{status:503})
+    return Response.json({dates:[pair],active:null,online:false,rows:[receipt(pair,"CX",800)]})
+   }
+   await assert.rejects(live.run([pair],()=>{},null,{pause:async()=>{}}),/offline/)
+   assert.deepEqual(paths.slice(count),["/search","/recent"])
+ }finally{globalThis.fetch=previous}
+})
+test("Recent calendars are date-scoped, one day old at most, and contain no arbitrary supplier fields",async()=>{
+ const original=globalThis.fetch
+ const quote=receipt(pair,"CX").quote
+ const row={i:0,date:out,checked:now-30000,rows:[{...quote.legs[0],extra:"private"}, {...quote.legs[0],number:"CX5628"}]}
+ try{
+  globalThis.fetch=async()=>Response.json({dates:[pair],rows:[],calendar:[row,{...row,date:out,i:1},{...row,checked:now-90000000}]})
+  const result=await live.recent([pair])
+  assert.deepEqual(result.calendar,[{...row,rows:[quote.legs[0]]}])
+ }finally{globalThis.fetch=original}
+})

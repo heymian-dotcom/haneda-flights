@@ -3,7 +3,7 @@ window.liveFares=(()=>{
   const endpoint="https://haneda-live-fares.naoiyuki.chatgpt.site";
   const operators=["UO","CX","JL","NH"];
   const phases={
-    waiting:"等候查價",retry:"稍後重試",search:"搜尋直航",airline:"篩選班次",flights:"核對班號",checkout:"核實連稅價",schedule:"對照班表",
+    waiting:"等候查價",retry:"重新核對",search:"搜尋直航",airline:"篩選班次",flights:"核對班號",checkout:"核實連稅價",schedule:"對照班表",reference:"比價網參考",
     unavailable:"來源未連上",timeout:"查價逾時",incomplete:"資料未齊",operator:"班號未吻合",unmatched:"班表未吻合",
     window:"班表時段不符",time:"未見時段報價",notListed:"未見直航報價",tax:"稅費未確認",expired:"票價已變",challenge:"網站要求驗證",paused:"暫停查價",verified:"已核價"
   };
@@ -95,7 +95,7 @@ window.liveFares=(()=>{
   async function request(path,method="GET",body){
     const ctrl=new AbortController(),stop=setTimeout(()=>ctrl.abort(),path==="/recent"?3800:15000);
     try{
-      const response=await fetch(endpoint+path,{method,body,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:ctrl.signal});
+      const response=await fetch(endpoint+path,{method,body,cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:ctrl.signal});
       const data=await response.json();
       if(!response.ok)throw Error(data.error||"offline");
       return data;
@@ -117,7 +117,7 @@ window.liveFares=(()=>{
   async function openSearch(dates,options){
     const until=Date.now()+720000;
     const pause=options.pause||((ms)=>new Promise(done=>setTimeout(done,ms)));
-    let waiting=options.busy;
+    let waiting=options.busy,recovered=false;
     for(;;){
       if(waiting){
         if(!options.waiting||Date.now()>=until)throw Error("busy");
@@ -126,19 +126,29 @@ window.liveFares=(()=>{
         if(Date.now()>=until)throw Error("busy");
         if(options.cancel?.())throw Error("cancelled");
         const state=await recent(dates,options.time);
+        if(state.active)return state.active;
         if(state.busy)continue;
         if(!state.online&&!state.active)throw Error("offline");
       }
       if(options.obsolete?.())throw Error("cancelled");
       try{return await request("/search","POST",JSON.stringify(requestBody(dates,options.time)));}
       catch(err){
+        // A lost POST response may still have started the job. Rejoin
+        // that exact job, or retry once only after a healthy read.
+        if(!recovered&&!["busy","cooldown","invalid","dates","time","access"].includes(err.message)){
+          recovered=true;
+          if(options.obsolete?.())throw Error("cancelled");
+          const state=await recent(dates,options.time).catch(()=>null);
+          if(state?.active)return state.active;
+          if(state?.online&&!state.busy){await pause(650);continue;}
+        }
         if(!options.waiting||!["busy","cooldown"].includes(err.message))throw err;
         waiting=true;
       }
     }
   }
   async function run(dates,update,resume=null,options={}){
-    if(!dates.length||!dates.every(pairOK))throw Error("dates");
+    if(!Array.isArray(dates)||!dates.length||dates.length>2||new Set(dates).size!==dates.length||!dates.every(pairOK))throw Error("dates");
     const time=resume?.time||options.time;
     requestBody(dates,time);
     if(!resume)remember(null);
@@ -148,7 +158,8 @@ window.liveFares=(()=>{
     const bookmark={id:start.id,dates,...time?{time}:{},at:resume?.at||Date.now()};
     remember(bookmark);
     let result=resume?null:parse(start,dates,time),failures=0;
-    let lastChange="";
+    let lastChange="",rejoined=false;
+    const pause=options.pause||((ms)=>new Promise(resolve=>setTimeout(resolve,ms)));
     for(;;){
       if(options.obsolete?.())throw Error("cancelled");
       if(result){
@@ -158,7 +169,7 @@ window.liveFares=(()=>{
         lastChange=fingerprint;
         if(result.status==="done"){remember(null);return result;}
         if(Date.now()-result.updated>80000)throw Error("offline");
-        await new Promise(resolve=>setTimeout(resolve,result.rows.some(r=>r.quote)?3200:1800));
+        await pause(result.rows.some(r=>r.quote)?3200:1800);
       }
       if(options.obsolete?.())throw Error("cancelled");
       if(Date.now()-bookmark.at>=840000)throw Error("expired");
@@ -166,8 +177,16 @@ window.liveFares=(()=>{
         result=parse(await request("/result?id="+bookmark.id),dates,time);
         failures=0;
       }catch(e){
-        if(e.message==="expired"||e.message==="invalid"||++failures>=3)throw e;
-        await new Promise(resolve=>setTimeout(resolve,3600));
+        if(e.message==="invalid")throw e;
+        if(e.message==="expired"||++failures>=3){
+          if(rejoined)throw e;
+          rejoined=true;
+          const state=await recent(dates,time).catch(()=>null);
+          if(options.obsolete?.())throw Error("cancelled");
+          if(state?.active?.id===bookmark.id){result=state.active;failures=0;continue;}
+          throw e;
+        }
+        await pause(1800*failures);
       }
     }
   }
@@ -205,7 +224,27 @@ window.liveFares=(()=>{
     if(!x||JSON.stringify(x.dates)!==JSON.stringify(dates)||JSON.stringify(time)!==JSON.stringify(x.time)||!Array.isArray(x.rows))throw Error("invalid");
     const rows=history(x.rows,dates).filter(r=>(!time||globalThis.hanedaTimes.matches(r.quote.legs,time))&&
       (!exact||r.quote.legs.map(l=>l.date+"-"+l.number).join("_")===exact));
-    return {rows,online:x.online,busy:x.busy,active:x.active?parse(x.active,dates,time):null};
+    return {rows,calendar:readDays(x.calendar,dates),online:x.online===true,busy:x.busy===true,active:x.active?parse(x.active,dates,time):null};
+  }
+  function readDays(input,dates,now=Date.now()){
+    if(!Array.isArray(input)||input.length>4)return [];
+    const days=[];
+    for(const day of input){
+      if(!day||![0,1].includes(day.i)||!dates.some(d=>d.split("/")[day.i]===day.date)||
+         !Number.isSafeInteger(day.checked)||day.checked>now||now-day.checked>=86400000||
+         !Array.isArray(day.rows)||!day.rows.length||day.rows.length>40)continue;
+      const rows=[];
+      for(const l of day.rows){
+        if(!l||l.date!==day.date||!dateOK(l.arrive)||!operators.includes(l.op)||marketingNumbers.has(l.number)||
+           typeof l.number!=="string"||!l.number.startsWith(l.op)||!/^..[1-9]\d{0,3}$/.test(l.number)||
+           ![l.dep,l.arr].every(t=>typeof t==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)))continue;
+        const extra=Number(l.arr<l.dep),duration=min(l.arr)-min(l.dep)+(day.i?60:-60)+1440*extra;
+        if(duration<150||duration>410||Date.parse(l.arrive)-Date.parse(l.date)!==extra*86400000)continue;
+        rows.push({date:l.date,op:l.op,number:l.number,dep:l.dep,arr:l.arr,arrive:l.arrive});
+      }
+      if(rows.length)days.push({i:day.i,date:day.date,checked:day.checked,rows});
+    }
+    return days;
   }
   function recentlyChecked(rows,dates,now=Date.now()){
     // Most recent full scan only. A missing carrier still gets a new try.
@@ -254,7 +293,8 @@ window.liveFares=(()=>{
     async function read(path,prefix){
       const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
       try{
-        const response=await fetch(path,{cache:"no-store",redirect:"error",credentials:"omit",signal:controller.signal});
+        const version=globalThis.location?.hostname==="heymian-dotcom.github.io"?"?check="+Math.floor(Date.now()/60000):"";
+        const response=await fetch(path+version,{cache:"no-store",redirect:"error",credentials:"omit",signal:controller.signal});
         if(!response.ok)throw Error("offline");
         const raw=await response.text();
         if(raw.length>2000000||!raw.startsWith(prefix)||!raw.endsWith(";\n"))throw Error("invalid");

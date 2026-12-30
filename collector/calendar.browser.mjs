@@ -22,7 +22,7 @@ for(const mobile of [true,false])test("Calendar and time ranges on "+(mobile?"to
   const requests=[],errors=[]
   p.on("pageerror",e=>errors.push(e.message))
   const origin="http://localhost"
-  const assets=new Set(["index.html","style.css","favicon.svg","fuji.webp","app.js","tokyo.js","calendar.js","fares.js","schedule.js","live.js","planner.js","times.js"])
+  const assets=new Set(["index.html","style.css","favicon.svg","fuji.webp","app.js","tokyo.js","calendar.js","fares.js","schedule.js","live.js","fare-source.js","vault.js","personal-api.js","personal.js","planner.js","times.js"])
   await p.route(/^https?:/,r=>{
     const url=new URL(r.request().url()),name=url.pathname.slice(1)
     if(url.origin===origin&&assets.has(name))return r.fulfill({path:fileURLToPath(new URL("../"+name,import.meta.url))})

@@ -7,6 +7,9 @@ import {validPairs} from "./scan.mjs"
 const endpoint="https://haneda-live-fares.naoiyuki.chatgpt.site"
 const origin="https://heymian-dotcom.github.io"
 const identity=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+export async function online(send=call){
+ try{return (await send("/health"))?.online===true}catch{return false}
+}
 const call=async(path,dates,time)=>{
  const response=await fetch(endpoint+path,{
    method:dates?"POST":"GET",headers:{Origin:origin,...dates?{"Content-Type":"text/plain;charset=UTF-8"}:{}},

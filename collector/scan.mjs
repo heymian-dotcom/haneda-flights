@@ -160,6 +160,7 @@ export async function scan(browser,dates,existing,report=()=>{},options={}){
         sales.push(verified.sale)
         row.quote=verified.quote
         row.scheduleAt=Math.min(...result.legs.map((l,i)=>calendar.find(r=>r.i===i&&r.date===l.date).checked))
+        options.checkpoint?.({calendar,sales})
         change(row,"verified")
        }else change(row,"unmatched")
      }

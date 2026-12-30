@@ -5,7 +5,7 @@ import {scan,validPairs} from "./scan.mjs"
 import {localDay,plus} from "./segments.ts"
 import {previous,publish,summary} from "./publish.mjs"
 import {plan,summarize,eveningHours,eveningPair} from "./maintenance.mjs"
-import {service} from "./service.mjs"
+import {service,online} from "./service.mjs"
 import {missingDates,reconcile} from "./recovery.mjs"
 import {setTimeout as wait} from "node:timers/promises"
 
@@ -83,7 +83,23 @@ async function run(batch){
      remote=false
    }
  }
- return direct(batch)
+ const result=await direct(batch)
+ // A runner may reconnect while the independent browser is loading.
+ // Rejoin once, and only for an empty search without any verification
+ // prompt. Never retry a completed check that produced a receipt.
+ if(ci&&halt&&!result.sales.length&&!result.rows.some(r=>r.phase==="challenge")&&
+     until-Date.now()>180000&&await online()){
+   try{
+     const retry=await service(batch,until,{waitLimit:0})
+     if(retry.sales.length){
+       combine(board,result.calendar)
+       remote=true;halt=false
+       log("Reconnected to live browser")
+       return retry
+     }
+   }catch{log("Reconnected service busy or unavailable")}
+ }
+ return result
 }
 const combined=()=>reconcile(dates,attempts,board.calendar,began)
 function keep(outcome){

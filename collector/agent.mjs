@@ -30,14 +30,20 @@ export async function serve({open=launch,endpoint,keyFile,record}){
  process.once("SIGTERM",close);process.once("SIGINT",close)
  async function run(job){
   if(!validPairs(job.dates)||!globalThis.hanedaTimes.validSearch(job.time,job.dates)||!/^[-a-f0-9]{36}$/.test(job.id)||Date.now()-job.started>65000)return
-  let result={rows:[]},audit,busy=false,dirty=false,expired=false
+  let result={rows:[]},audit,checkpoint,busy=false,dirty=false,expired=false
+  const snapshot=outcome=>{
+   const checked=evidence(outcome,job.dates,job.started)
+   if(checked.sales.length)audit=checkpoint=structuredClone(checked)
+  }
   const flush=async()=>{
    if(busy||expired)return
    busy=true
    try{
     do{
      dirty=false
-     const r=await send({cmd:"update",id:job.id,report:result,done:false})
+     const pending=checkpoint
+     const r=await send({cmd:"update",id:job.id,report:result,done:false,...pending?{checkpoint:pending}:{}})
+     if(r.ok&&pending===checkpoint)checkpoint=undefined
      if(!r.ok){expired=true;await runner?.close().catch(()=>{});break}
     }while(dirty)
    }catch{}finally{busy=false}
@@ -53,7 +59,7 @@ export async function serve({open=launch,endpoint,keyFile,record}){
   try{
    runner=await open()
    archive=archive.filter(q=>Date.now()-q.observedAt<172800000).slice(0,512)
-   const outcome=await scan(runner,job.dates,structuredClone(board.calendar),report,{archive,time:job.time,maxScheduleAge:18*3600000})
+   const outcome=await scan(runner,job.dates,structuredClone(board.calendar),report,{archive,time:job.time,maxScheduleAge:18*3600000,checkpoint:snapshot})
    audit=evidence(outcome,job.dates,job.started)
    combine(board,audit.calendar)
    if(!job.time)archive.unshift(...outcome.rows.filter(r=>r.quote).map(r=>r.quote))
