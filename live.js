@@ -14,12 +14,45 @@ window.liveFares=(()=>{
   const marketingNumbers=new Set(["CX5622","CX5624","CX5628","CX6320","CX6329","JL7030","JL7032","CX5623","CX5625","CX5629","CX6321","CX6325","JL7031","JL7039"]);
   const min=t=>60*Number(t.slice(0,2))+Number(t.slice(3));
   const total=v=>Number.isFinite(v)&&v>0&&v<200000&&Math.round(100*v)/100===v;
+  function varint(n){
+    const out=[];let v=n>>>0;
+    while(v>127){out.push((v&0x7f)|0x80);v>>>=7;}
+    out.push(v);return out;
+  }
+  const pbVarint=(f,v)=>[...varint((f<<3)|0),...varint(v)];
+  const pbBytes=(f,d)=>[...varint((f<<3)|2),...varint(d.length),...d];
+  const pbStr=(f,s)=>pbBytes(f,Array.from(new TextEncoder().encode(s)));
+  const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  function googleFlightsURL(depart,back,op){
+    if(!dateOK(depart)||!dateOK(back))return "https://www.google.com/travel/flights?curr=HKD&hl=zh-HK&gl=hk";
+    const leg=(date,from,to)=>[
+      ...pbStr(2,date),...pbVarint(5,0),
+      ...(op&&/^[A-Z0-9]{2}$/.test(op)?pbStr(6,op):[]),
+      ...pbBytes(13,[...pbVarint(1,1),...pbStr(2,from)]),
+      ...pbBytes(14,[...pbVarint(1,1),...pbStr(2,to)])
+    ];
+    const tfs=b64url([
+      ...pbVarint(1,28),...pbVarint(2,2),
+      ...pbBytes(3,leg(depart,"HKG","HND")),
+      ...pbBytes(3,leg(back,"HND","HKG")),
+      ...pbVarint(8,1),...pbVarint(9,1),...pbVarint(14,1),...pbVarint(17,1),...pbVarint(19,1)
+    ]);
+    const tfu=b64url(pbBytes(2,[...pbVarint(1,2),...pbVarint(4,2),...pbVarint(5,19)]));
+    return "https://www.google.com/travel/flights/search?tfs="+tfs+"&tfu="+tfu+"&curr=HKD&hl=zh-HK&gl=hk";
+  }
   function validate(q,op,date,start){
     if(!operators.includes(op)||!pairOK(date)||!q||!Array.isArray(q.legs)||q.legs.length!==2||
-       ![q.price,q.base,q.taxes].every(total)||Math.round(100*q.price)!==Math.round(100*q.base)+Math.round(100*q.taxes)||
-       !Number.isSafeInteger(q.observedAt)||q.observedAt<start||q.observedAt>Date.now()+30000||
-       ![0,"unknown"].includes(q.carryOn))return;
-    if(q.singleSaver&&![0,"unknown"].includes(q.checkedBags))return;
+       !Number.isSafeInteger(q.observedAt)||q.observedAt<start||q.observedAt>Date.now()+30000)return;
+    const google=q.source==="google";
+    if(!google&&q.source!==undefined)return;
+    if(google){
+      if(!total(q.price)||q.base!==undefined||q.taxes!==undefined||q.singleSaver!==undefined||
+         ![0,1,"unknown"].includes(q.carryOn)||(q.checkedBags!==undefined&&![0,"unknown"].includes(q.checkedBags)))return;
+    }else{
+      if(![q.price,q.base,q.taxes].every(total)||Math.round(100*q.price)!==Math.round(100*q.base)+Math.round(100*q.taxes)||
+         ![0,"unknown"].includes(q.carryOn))return;
+      if(q.singleSaver&&![0,"unknown"].includes(q.checkedBags))return;
+    }
     if(q.bagInfo&&(!Array.isArray(q.bagInfo)||q.bagInfo.length!==2||q.bagInfo.some(x=>typeof x!=="string"||!/^(?:[1-9]×[1-9][0-9]?|\?)\/(?:[1-9]×[1-9][0-9]?|\?)$/.test(x))))return;
     const legs=[];
     for(const [i,l] of q.legs.entries()){
@@ -31,6 +64,10 @@ window.liveFares=(()=>{
       legs.push({op,number:l.number,date:l.date,arrive:l.arrive,dep:l.dep,arr:l.arr});
     }
     if(legs[1].date<legs[0].arrive||legs[1].date===legs[0].arrive&&legs[1].dep<=legs[0].arr)return;
+    if(google){
+      return {legs,price:q.price,carryOn:q.carryOn,observedAt:q.observedAt,source:"google",
+        ...q.checkedBags!==undefined?{checkedBags:q.checkedBags}:{},...q.bagInfo?{bagInfo:q.bagInfo}:{}};
+    }
     return {legs,price:q.price,base:q.base,taxes:q.taxes,carryOn:q.carryOn,observedAt:q.observedAt,
       singleSaver:q.singleSaver===true,checkedBags:q.checkedBags,bagInfo:q.bagInfo};
   }
@@ -293,5 +330,5 @@ window.liveFares=(()=>{
     for(const q of price)if(!result.some(x=>x.q.days===q.days))push(q,"另一行程");
     return result;
   }
-  return {run,restore,remember,operators,ongoing,phases,latest,onBoard,serviceMap,publishedAfter,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked};
+  return {run,restore,remember,operators,ongoing,phases,latest,onBoard,serviceMap,publishedAfter,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked,googleFlightsURL};
 })();

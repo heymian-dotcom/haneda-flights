@@ -884,3 +884,10 @@ main.wide{padding-top:1.1rem}
  .airportLimits{column-gap:.54rem}
  #visitSummary:not([hidden])+#datePicker .day.adjacent{font-size:.72rem;letter-spacing:-.03em}
 }
+.sheetFoot .secondary{white-space:nowrap;padding-inline:.85rem}
+#runFallback{display:flex;flex-wrap:wrap;gap:.35rem .85rem;align-items:center;margin-top:.38rem;font-size:.88rem}
+#runFallback a{color:var(--accent);font-weight:580;text-underline-offset:3px}
+@media(max-width:520px){
+ .sheetFoot{flex-wrap:wrap;gap:.55rem}
+ .sheetFoot .secondary{min-height:40px;font-size:.86rem;padding-inline:.7rem}
+}

@@ -82,17 +82,27 @@
 
 為一位成人比較香港（HKG）及東京羽田（HND）之間的直航經濟艙來回票。介面以香港時間標示查價時間，航班起降時間則為當地時間，跨日到埗顯示 +1。
 
-上表的售票頁報價來自 Skyscanner 的行程、TeaFlight Saver 的連稅總額，以及 FlightConnections 兩程的當日班表。售票與實際營運的班號、日期和時刻必須一致。排除聯營、轉機、成田、拆票及指定優惠。只比較已核對的日期及供應商，沒有確認航空公司官網最低價。票價和座位以付款前的訂票頁為準。
+上表的報價支援 **Google Flights** 公開直航經濟艙搜尋結果（透過 SerpApi 免費額度 250 次／月或 SearchAPI.io 抓取，涵蓋航空公司官網及訂票夥伴）及 Skyscanner / TeaFlight Saver 連稅總額，並統一與 FlightConnections 兩程當日班表對照。售票與實際營運的班號、日期和時刻必須一致。排除聯營、轉機、成田、拆票及指定優惠。票價和座位以付款前的訂票頁為準。
 
 公開分享版只載入航班及票價資料。收藏只儲存在此瀏覽器。首頁景色採用 [Unsplash 相片](https://images.unsplash.com/photo-1528164344705-47542687000d)，按 [Unsplash 授權](https://unsplash.com/license) 使用。
 
 ## 使用
 
-下載整份專案並解壓，打開 `index.html` 就可以查看、排列及收藏。GitHub Pages 使用 main 分支根目錄。網站顯示發佈時取得的公開報價，15 分鐘後標示為舊報價，48 小時後自動隱藏。即時查價要喺 GitHub Pages 上用，另需已連線嘅查價服務。
+下載整份專案並解壓，打開 `index.html` 就可以查看、排列及收藏。GitHub Pages 使用 main 分支根目錄。網站顯示發佈時取得的公開報價，15 分鐘後標示為舊報價，48 小時後自動隱藏。每張航班卡詳情頁均提供一鍵直達 **Google Flights**（預選香港 ⇄ 羽田直航、經濟艙、港幣最低價排序）及 Skyscanner 的核價連結。
 
 ## 維護票價
 
-在已安裝 Node.js 24.5+ 及 Chrome 或 Chromium 的電腦執行 `npm ci`、`npm test` 及 `npm run refresh`。可透過 `CHROMIUM_PATH` 指定瀏覽器路徑。預設重查最近低價、約十日、長行程及輪換的公假組合，亦可在指令後加上最多 12 組 `YYYY-MM-DD/YYYY-MM-DD`。只用公開頁面，不需輸入密鑰或登入。遇到驗證會停止，不會填寫旅客資料、留位或付款。
+### Google Flights 免費自動更新（推薦）
+
+1. 到 [SerpApi](https://serpapi.com/) 免費註冊帳號（**Free Plan 每月 250 次免費查詢，不需信用卡**），取得 API Key（亦相容 SearchAPI.io 的 `SEARCHAPI_API_KEY`）。
+2. 在 GitHub 儲存庫的 **Settings → Secrets and variables → Actions** 新增 Repository Secret：`SERPAPI_API_KEY`。
+3. 本機執行測試：`SERPAPI_API_KEY=你的金鑰 npm run refresh`，亦可在指令後加上最多 12 組 `YYYY-MM-DD/YYYY-MM-DD`；可選 `GOOGLE_FLIGHTS_MAX_CALLS=5` 限制單次請求上限。
+
+內建免費額度守門員會在每次執行前先用免費的 Account API 查詢本月剩餘次數並自動分配單次預算（早上查全 4 間航司、晚上查最平航司並輪換不同日期組合），確保長期維持在每月 250 次免費額度內、不花費任何費用。
+
+### 本地瀏覽器備援
+
+未設定 `SERPAPI_API_KEY` 時，在已安裝 Node.js 24.5+ 及 Chrome 或 Chromium 的電腦執行 `npm ci`、`npm test` 及 `npm run refresh` 會沿用原本的 Skyscanner + TeaFlight 流程。可透過 `CHROMIUM_PATH` 指定瀏覽器路徑。遇到驗證會停止，不會填寫旅客資料、留位或付款。
 
 另可用 `node --test collector/calendar.browser.mjs` 測試手機觸控同電腦拖曳。測試會攔截查價請求，唔會送去售票網站。
 
@@ -100,7 +110,7 @@
 
 ### 自動更新
 
-[查看 GitHub Actions 執行記錄](https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml) · 每日約香港時間 08:17、14:17、20:17 嘗試查價。只在公開儲存庫的 main 分支執行，排隊可能有延誤。網站的重新載入會讀取已發佈的資料。瀏覽器若遇到驗證或缺少連稅票價，該次查詢不會產生新價。仍在 48 小時內的上次查價紀錄保留原有時間，之後只顯示近期核對過、未出發的班表供參考。班表超過 14 日亦會隱藏。每輪覆查四間航司，按上次查到嘅票價安排先後，兩組日期可同時處理。核實價錢、稅費、實際營運班號同時刻後，原有發佈流程會重新驗證再更新網站。時間同查價服務許可時，會額外揀一組未查過嘅星期四晚去、星期一朝早返，核對 18:00 起由香港出發、07:30 或之前抵港嘅行程。呢組公用候選會標明「晚去早返」，你嘅個人條件仍然只喺裝置內套用。日常優化包括按查價紀錄輪換日子、重用有效班表、清理過期資料同執行回歸測試，唔會自行改寫程式。
+[查看 GitHub Actions 執行記錄](https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml) · 每日約香港時間 08:17 及 20:17 自動執行，並支援在 Actions 頁面手動觸發（可選填指定 `YYYY-MM-DD/YYYY-MM-DD` 日期組合）。設定 `SERPAPI_API_KEY` 後會自動透過 Google Flights 更新最新直航連稅價，並以 FlightConnections 當日營運班表核對班號與時刻，再驗證並發佈至 GitHub Pages。
 
 除咗查價日期，亦會輪換抽查雙向羽田直航班表。首頁「羽田直航班表」會列出最近查到嘅班號、日期同當地時間。首次見到嘅班號會標記 14 日，首次見到嘅時間同正式首航日期可能唔同。未核實票價嘅班次只供參考。
 

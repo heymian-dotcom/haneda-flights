@@ -1,4 +1,4 @@
-import {compare,localDay} from "./segments.ts"
+import {compare,googleFlightsURL,localDay} from "./segments.ts"
 import {readFileSync,writeFileSync,renameSync} from "node:fs"
 import {saleQuote} from "./browser.ts"
 import {holidays} from "./holidays.ts"
@@ -54,14 +54,16 @@ export function summary(quotes){
  const leg=l=>l.number+"　"+l.dep+"–"+l.arr+(l.date===l.arrive?"":" +1")
  const rows=latestByCarrier(quotes).map(q=>{
    const [a,b]=q.legs
-   return "| ["+a.date+" 至 "+b.date+"]("+compare(a.date,b.date)+") | "+leg(a)+" | "+leg(b)+" | **HK$"+q.price.toLocaleString("en-HK")+"** | "+time(q.observedAt)+" |"
+   const source=q.source==="google"?"Google Flights":"TeaFlight"
+   const link=q.source==="google"?googleFlightsURL(a.date,b.date,a.op):compare(a.date,b.date)
+   return "| ["+a.date+" 至 "+b.date+"]("+link+") | "+leg(a)+" | "+leg(b)+" | **HK$"+q.price.toLocaleString("en-HK")+"** | "+source+" · "+time(q.observedAt)+" |"
  })
  const table=[
   "### 香港 ⇄ 東京羽田 · 已查報價",
   "",
-  "以下為查價當刻嘅紀錄。按日期可到 Skyscanner 再查，價格及餘位隨時會變。起降為當地時間，+1 即翌日。",
+  "以下為查價當刻嘅紀錄。按日期可到 Google Flights 或 Skyscanner 再查，價格及餘位隨時會變。起降為當地時間，+1 即翌日。",
   "",
-  "| 出發及回程日期 | 去程 HKG → HND | 回程 HND → HKG | 來回連稅 | 查價時間（香港） |",
+  "| 出發及回程日期 | 去程 HKG → HND | 回程 HND → HKG | 來回連稅 | 來源及查價時間（香港） |",
   "| --- | --- | --- | ---: | --- |",
   ...rows
  ].join("\n")

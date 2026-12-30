@@ -1,5 +1,6 @@
 import {combine,saveBoard,readBoard} from "./board.mjs"
 import {launch,publicContext,operating,reason} from "./find.mjs"
+import {detectProvider,scanGoogle} from "./google.mjs"
 import {scan,validPairs} from "./scan.mjs"
 import {localDay,plus,sameLeg} from "./segments.ts"
 import {previous,publish,summary} from "./publish.mjs"
@@ -10,11 +11,19 @@ import {setTimeout as wait} from "node:timers/promises"
 const began=Date.now(),until=began+24*60000
 const board=readBoard(),initial=structuredClone(board.calendar)
 const requested=process.argv.slice(2)
-const dates=requested.length?requested:plan(previous(),board.log,began)
+const googleProvider=detectProvider()
+const planned=requested.length?requested:plan(previous(),board.log,began)
+// Under the free-tier monthly quota, rotate across planned date pairs by
+// least-recently-checked time so all 4 periods stay fresh within 48 hours.
+const checkedAt=new Map((board.log?.history||[]).map(x=>[x.date,x.count>0?x.at:0]))
+const dates=!requested.length&&googleProvider
+ ?[...planned].sort((a,b)=>(checkedAt.get(a)||0)-(checkedAt.get(b)||0))
+ :planned
 if(!dates.length||dates.length>12||new Set(dates).size!==dates.length||!dates.every(d=>validPairs([d]))){
  throw Error("Use up to 12 distinct outbound/return pairs YYYY-MM-DD/YYYY-MM-DD within the next 90 departure days.")
 }
 const ci=process.env.GITHUB_ACTIONS==="true"
+const manual=!ci||process.env.GITHUB_EVENT_NAME==="workflow_dispatch"||requested.length>0
 const batches=[]
 for(let i=0;i<dates.length;i+=2)batches.push(dates.slice(i,i+2))
 let browser,halt=false,remote=ci,evening
@@ -79,38 +88,51 @@ try{
  if(ci&&!requested.length){
    try{combine(board,await discover())}catch{log("Timetable sample unavailable")}
  }
- for(const batch of batches){
-   if(halt||until-Date.now()<120000)break
-   log("Checking",...batch)
-   let outcome
-   try{outcome=await run(batch)}
-   catch{log("Check stopped before completion");break}
-   if(!outcome)break
+ if(googleProvider){
+   log("Checking Google Flights via",googleProvider.name,...dates)
+   const outcome=await scanGoogle(dates,board.calendar,{provider:googleProvider,open,manual,log})
    combine(board,outcome.calendar)
    for(const r of outcome.rows){
      const [depart,back]=r.date.split("/")
      console.log(depart,back,r.op,r.phase,r.quote?.price||"")
-     if(["challenge","paused"].includes(r.phase))halt=true
    }
+   log("Google Flights credits used",outcome.creditsUsed,"budget left",outcome.budgetLeft)
    rows.push(...outcome.rows)
    receipts.push(...outcome.sales)
-   if(!halt&&batch!==batches.at(-1))await wait(1800)
- }
- // One extra public work-friendly date only after all unrestricted
- // comparisons, with time remaining and no visitor waiting for a slot.
- // A restricted search can never replace an active all-day observation.
- if(remote&&!halt&&!requested.length&&receipts.length&&until-Date.now()>360000){
-   const extra=eveningPair(previous(),board.log,dates,began)
-   if(extra)try{
-     log("Checking evening hours",extra)
-     const found=await service([extra],until,{time:eveningHours,waitLimit:0})
-     combine(board,found.calendar)
-     for(const r of found.rows)console.log(...r.date.split("/"),r.op,r.phase,r.quote?.price||"")
-     dates.push(extra)
-     evening=extra
-     rows.push(...found.rows)
-     receipts.push(...found.sales)
-   }catch{log("Additional evening check unavailable")}
+ }else{
+   for(const batch of batches){
+     if(halt||until-Date.now()<120000)break
+     log("Checking",...batch)
+     let outcome
+     try{outcome=await run(batch)}
+     catch{log("Check stopped before completion");break}
+     if(!outcome)break
+     combine(board,outcome.calendar)
+     for(const r of outcome.rows){
+       const [depart,back]=r.date.split("/")
+       console.log(depart,back,r.op,r.phase,r.quote?.price||"")
+       if(["challenge","paused"].includes(r.phase))halt=true
+     }
+     rows.push(...outcome.rows)
+     receipts.push(...outcome.sales)
+     if(!halt&&batch!==batches.at(-1))await wait(1800)
+   }
+   // One extra public work-friendly date only after all unrestricted
+   // comparisons, with time remaining and no visitor waiting for a slot.
+   // A restricted search can never replace an active all-day observation.
+   if(remote&&!halt&&!requested.length&&receipts.length&&until-Date.now()>360000){
+     const extra=eveningPair(previous(),board.log,dates,began)
+     if(extra)try{
+       log("Checking evening hours",extra)
+       const found=await service([extra],until,{time:eveningHours,waitLimit:0})
+       combine(board,found.calendar)
+       for(const r of found.rows)console.log(...r.date.split("/"),r.op,r.phase,r.quote?.price||"")
+       dates.push(extra)
+       evening=extra
+       rows.push(...found.rows)
+       receipts.push(...found.sales)
+     }catch{log("Additional evening check unavailable")}
+   }
  }
 }finally{await browser?.close().catch(()=>{})}
 const current=receipts.filter(s=>s.ticket.every((l,i)=>{

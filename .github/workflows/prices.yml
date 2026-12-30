@@ -1,8 +1,13 @@
 name: Refresh Haneda fares
 on:
   workflow_dispatch:
+    inputs:
+      dates:
+        description: 'Optional space-separated YYYY-MM-DD/YYYY-MM-DD pairs (leave blank for automatic rotation)'
+        required: false
+        default: ''
   schedule:
-    - cron: '17 0,6,12 * * *'
+    - cron: '17 0,12 * * *'
 permissions:
   contents: read
 concurrency:
@@ -26,9 +31,18 @@ jobs:
         id: quotes
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+          SEARCHAPI_API_KEY: ${{ secrets.SEARCHAPI_API_KEY }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          INPUT_DATES: ${{ inputs.dates }}
         run: |
           code=0
-          npm run refresh || code=$?
+          if [ -n "$INPUT_DATES" ]; then
+            # shellcheck disable=SC2086
+            node collector/refresh.mjs $INPUT_DATES || code=$?
+          else
+            npm run refresh || code=$?
+          fi
           if [ "$code" = 2 ]; then
             echo "::notice::No new fare. Keeping the previous check times."
             exit 0

@@ -7,10 +7,13 @@ const q=data.quotes[0]
 const now=q.observedAt
 function structure(q){
  const {legs,...values}=q
+ const google=q.source==="google"
  return {...values,depart:legs[0].date,back:legs[1].date,market:structuredClone(legs),schedule:structuredClone(legs),ticket:structuredClone(legs),
     adult:1,cabin:"economy",returnTicket:true,direct:true,currency:"HKD",publicFare:true,taxIncluded:true,
-    seller:"TeaFlight",product:"Saver",checkedBags:q.checkedBags??0,personal:true}
+    seller:google?"Google Flights":"TeaFlight",product:google?"Google Flights":"Saver",
+    checkedBags:q.checkedBags??(google?"unknown":0),personal:true}
 }
+const teaSample=data.quotes.find(item=>!item.source)||q
 test("Every public row passes the fare and segment checks",()=>{
  assert.ok(data.quotes.length)
  for(const item of data.quotes)assert.deepEqual(saleQuote(structure(item),item.observedAt),item)
@@ -30,7 +33,16 @@ for(const [label,change] of Object.entries({
  "extra data":s=>s.notes="do not publish",
  "future timestamp":s=>s.observedAt=now+1
 })){
- test("Reject "+label,()=>{const s=structure(q);change(s);assert.equal(saleQuote(s,now),undefined)})
+ test("Reject "+label,()=>{
+  const sample=label==="tax mismatch"?teaSample:q
+  const s=structure(sample)
+  if(label==="tax mismatch"&&s.seller==="Google Flights"){
+   Object.assign(s,{seller:"TeaFlight",product:"Saver",base:sample.price-500,taxes:500,checkedBags:0,carryOn:0})
+   delete s.source
+  }
+  change(s)
+  assert.equal(saleQuote(s,sample.observedAt),undefined)
+ })
 }
 test("Expired observations never become fresh",()=>{
  const s=structure(q)
@@ -42,7 +54,7 @@ test("Stop if the source asks for verification",()=>assert.equal(blocked("Please
 import {merge} from "./publish.mjs"
 test("Refresh supersedes a cheaper prior price and does not relabel old checks",()=>{
  const original=structure(q)
- const latest={...original,price:q.price+1,base:q.base+1,observedAt:now+100}
+ const latest={...original,price:q.price+1,...original.base!==undefined?{base:original.base+1}:{},observedAt:now+100}
  const result=merge([latest],[q],new Set(),now+100)
  assert.equal(result.length,1)
  assert.equal(result[0].price,q.price+1)

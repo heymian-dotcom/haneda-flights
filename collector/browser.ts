@@ -24,8 +24,8 @@ export type Pair=[Segment,Segment]
 export type SearchCard={index:number,price:number,operators:string[],times:string[]}
 export type BrowserSale=Dates&{
   market:Pair, ticket:Pair, schedule:Pair, adult:1, cabin:"economy", returnTicket:true, direct:true, currency:"HKD",
-  publicFare:true, taxIncluded:true, seller:"TeaFlight",product:"Saver",price:number,base:number,taxes:number,
-  observedAt:number,checkedBags:0|"unknown",carryOn:0|"unknown",personal:true,bagInfo?:[string,string],singleSaver?:true
+  publicFare:true, taxIncluded:true, seller:"TeaFlight"|"Google Flights",product:"Saver"|"Google Flights",price:number,base?:number,taxes?:number,
+  observedAt:number,checkedBags:0|"unknown",carryOn:0|1|"unknown",personal:true,bagInfo?:[string,string],singleSaver?:true,source?:"google"
 }
 export const isPair=(d:Dates,today:string)=>!!d&&validDate(d.depart)&&validDate(d.back)&&d.depart>today&&d.depart<=plus(today,90)&&d.back>=plus(d.depart,1)&&d.back<=plus(d.depart,34)
 const city=["Hong Kong Intl","Tokyo Haneda"],iata=["HKG","HND"]
@@ -117,19 +117,31 @@ export function sellerData(raw:string,d:Dates,when:number){
    checkedBags:single&&!noBags?"unknown":0,carryOn:noBags?0:"unknown",personal:true,...single?{singleSaver:true}:{},
    ...bagInfo.length===2&&bagInfo.some(b=>b!=="?/?")?{bagInfo:bagInfo as [string,string]}:{}} as const
 }
-const saleKeys=new Set("depart back market ticket schedule adult cabin returnTicket direct currency publicFare taxIncluded seller product price base taxes observedAt checkedBags carryOn personal bagInfo singleSaver".split(" "))
+const saleKeys=new Set("depart back market ticket schedule adult cabin returnTicket direct currency publicFare taxIncluded seller product price base taxes observedAt checkedBags carryOn personal bagInfo singleSaver source".split(" "))
 const segKeys=new Set("date arrive dep arr number op".split(" "))
 // Only typed public facts cross the browser boundary. Reconstruct each leg
 // independently and re-evaluate the route and dates on the receiving server.
 export function saleQuote(value:unknown,now:number,archive=false){
  const x=value as BrowserSale
  if(!x||typeof x!=="object"||!isPair(x,localDay(now))||Object.keys(x).some(k=>!saleKeys.has(k)))return
- if(x.seller!=="TeaFlight"||x.product!=="Saver"||x.adult!==1||x.direct!==true||x.returnTicket!==true||x.currency!=="HKD"||x.publicFare!==true||
-    x.cabin!=="economy"||x.taxIncluded!==true||x.personal!==true||(x.checkedBags!==0&&!(x.singleSaver===true&&x.checkedBags==="unknown"))||
+ const google=x.seller==="Google Flights"&&x.product==="Google Flights"
+ const tea=x.seller==="TeaFlight"&&x.product==="Saver"&&x.source===undefined
+ if(!google&&!tea)return
+ if(google&&x.source!==undefined&&x.source!=="google")return
+ if(x.adult!==1||x.direct!==true||x.returnTicket!==true||x.currency!=="HKD"||x.publicFare!==true||
+    x.cabin!=="economy"||x.taxIncluded!==true||x.personal!==true||
     x.singleSaver!==undefined&&x.singleSaver!==true||
-    x.bagInfo!==undefined&&(!Array.isArray(x.bagInfo)||x.bagInfo.length!==2||!x.bagInfo.every(b=>typeof b==="string"&&/^(?:[1-9]×[1-9][0-9]?|\?)\/(?:[1-9]×[1-9][0-9]?|\?)$/.test(b)))||(x.carryOn!==0&&x.carryOn!=="unknown")||
-    ![x.price,x.base,x.taxes].every(validAmount)||cents(x.price)!==cents(x.base)+cents(x.taxes)||
+    x.bagInfo!==undefined&&(!Array.isArray(x.bagInfo)||x.bagInfo.length!==2||!x.bagInfo.every(b=>typeof b==="string"&&/^(?:[1-9]×[1-9][0-9]?|\?)\/(?:[1-9]×[1-9][0-9]?|\?)$/.test(b)))||
     !Number.isSafeInteger(x.observedAt)||x.observedAt>now||now-x.observedAt>=(archive?172800000:lifetime))return
+ if(tea){
+  if((x.checkedBags!==0&&!(x.singleSaver===true&&x.checkedBags==="unknown"))||
+     (x.carryOn!==0&&x.carryOn!=="unknown")||
+     ![x.price,x.base,x.taxes].every(validAmount)||cents(x.price)!==cents(x.base!)+cents(x.taxes!))return
+ }else{
+  if((x.checkedBags!==0&&x.checkedBags!=="unknown")||
+     (x.carryOn!==0&&x.carryOn!==1&&x.carryOn!=="unknown")||
+     x.singleSaver!==undefined||x.base!==undefined||x.taxes!==undefined||!validAmount(x.price))return
+ }
  for(const pair of [x.market,x.ticket,x.schedule]){
   if(!Array.isArray(pair)||pair.length!==2)return
   for(const i of [0,1] as const){
@@ -150,7 +162,11 @@ export function saleQuote(value:unknown,now:number,archive=false){
  }
  if(weekdays>14)return
  // No free text, user settings, links or browser state in the public record.
- return {legs:[a,b].map(({op,number,date,arrive,dep,arr})=>({op,number,date,arrive,dep,arr})),
-   price:x.price,base:x.base,taxes:x.taxes,carryOn:x.carryOn,observedAt:x.observedAt,
+ const legs=[a,b].map(({op,number,date,arrive,dep,arr})=>({op,number,date,arrive,dep,arr}))
+ if(google){
+  return {legs,price:x.price,carryOn:x.carryOn,observedAt:x.observedAt,source:"google" as const,
+   ...x.checkedBags==="unknown"?{checkedBags:"unknown" as const}:{},...x.bagInfo?{bagInfo:x.bagInfo}:{}}
+ }
+ return {legs,price:x.price,base:x.base!,taxes:x.taxes!,carryOn:x.carryOn as 0|"unknown",observedAt:x.observedAt,
    ...x.singleSaver?{singleSaver:true,checkedBags:x.checkedBags}:{},...x.bagInfo?{bagInfo:x.bagInfo}:{}}
 }

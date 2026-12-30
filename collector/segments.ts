@@ -8,6 +8,39 @@ export const plus=(date:string,n:number)=>new Date(Date.parse(date)+n*DAY).toISO
 export function compare(depart:string,back:string){
  return "https://www.skyscanner.com.hk/transport/flights/hkg/hnd/"+depart.replaceAll("-","")+"/"+back.replaceAll("-","")+"?adultsv2=1&cabinclass=economy&currency=HKD&locale=zh-HK&market=HK&preferdirects=true&stops=!oneStop,!twoPlusStops&sortby=cheapest&rtn=1"
 }
+function varint(n:number):number[]{
+ const out:number[]=[]
+ let v=n>>>0
+ while(v>127){out.push((v&0x7f)|0x80);v>>>=7}
+ out.push(v)
+ return out
+}
+const pbVarint=(field:number,val:number)=>[...varint((field<<3)|0),...varint(val)]
+const pbBytes=(field:number,data:number[])=>[...varint((field<<3)|2),...varint(data.length),...data]
+const pbStr=(field:number,s:string)=>pbBytes(field,Array.from(new TextEncoder().encode(s)))
+const b64url=(bytes:number[])=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")
+export function googleFlightsURL(depart:string,back:string,op?:string){
+ const leg=(date:string,from:string,to:string)=>[
+  ...pbStr(2,date),
+  ...pbVarint(5,0),
+  ...(op&&/^[A-Z0-9]{2}$/.test(op)?pbStr(6,op):[]),
+  ...pbBytes(13,[...pbVarint(1,1),...pbStr(2,from)]),
+  ...pbBytes(14,[...pbVarint(1,1),...pbStr(2,to)])
+ ]
+ const tfs=b64url([
+  ...pbVarint(1,28),
+  ...pbVarint(2,2),
+  ...pbBytes(3,leg(depart,"HKG","HND")),
+  ...pbBytes(3,leg(back,"HND","HKG")),
+  ...pbVarint(8,1),
+  ...pbVarint(9,1),
+  ...pbVarint(14,1),
+  ...pbVarint(17,1),
+  ...pbVarint(19,1)
+ ])
+ const tfu=b64url(pbBytes(2,[...pbVarint(1,2),...pbVarint(4,2),...pbVarint(5,19)]))
+ return "https://www.google.com/travel/flights/search?tfs="+tfs+"&tfu="+tfu+"&curr=HKD&hl=zh-HK&gl=hk"
+}
 export function validDate(s:string){
  return typeof s==="string"&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&plus(s,0)===s
 }
