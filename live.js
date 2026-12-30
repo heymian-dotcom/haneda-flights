@@ -227,10 +227,24 @@ window.liveFares=(()=>{
       (!exact||r.quote.legs.map(l=>l.date+"-"+l.number).join("_")===exact));
     return {rows,calendar:readDays(x.calendar,dates),online:x.online===true,busy:x.busy===true,active:x.active?parse(x.active,dates,time):null};
   }
-  async function localCalendar(dates){
-    if(!local)return [];
-    const x=await request("/calendar","POST",JSON.stringify({dates}));
-    return readDays(x.calendar,dates);
+  // Personal fare requests need an independent operating timetable first.
+  // Send just the two airport dates. Never attach an API key, time window,
+  // Tokyo events or a fare to this request. Do not use the fare bookmark.
+  async function timetable(dates,{obsolete=()=>false,pause=ms=>new Promise(done=>setTimeout(done,ms))}={}){
+    if(!Array.isArray(dates)||!dates.length||dates.length>2||!dates.every(pairOK))throw Error("dates");
+    const until=Date.now()+110000;
+    let x=await request("/calendar","POST",JSON.stringify({dates}));
+    if(local)return readDays(x.calendar,dates);
+    const id=x?.id;
+    while(!obsolete()){
+      if(x?.calendarOnly!==true||JSON.stringify(x.dates)!==JSON.stringify(dates)||x.id!==id||x.time!==undefined)throw Error("invalid");
+      if(x.status==="done")return readDays(x.audit?.calendar||x.calendar,dates);
+      if(!idOK(id)||!["queued","running"].includes(x.status)||Date.now()>until)throw Error("invalid");
+      await pause(2200);
+      if(obsolete())break;
+      x=await request("/result?id="+id);
+    }
+    return [];
   }
   function readDays(input,dates,now=Date.now()){
     if(!Array.isArray(input)||input.length>4)return [];
@@ -376,5 +390,5 @@ window.liveFares=(()=>{
     for(const q of price)if(!result.some(x=>x.q.days===q.days))push(q,"另一行程");
     return result;
   }
-  return {local,localCalendar,readDays,run,restore,remember,operators,ongoing,phases,latest,onBoard,serviceMap,publishedAfter,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked,googleFlightsURL};
+  return {local,timetable,readDays,run,restore,remember,operators,ongoing,phases,latest,onBoard,serviceMap,publishedAfter,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked,googleFlightsURL};
 })();

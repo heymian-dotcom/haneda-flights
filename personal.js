@@ -71,7 +71,7 @@ globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,i
     const badge=active?"已啟用":exists?"已上鎖":"自選";
     const providerName=active?.provider==="serpapi"?"SerpApi":local&&!active?"本機私人查價":"SearchAPI.io";
     const heading='<div class="mineHeading"><h3>'+providerName+'</h3><span class="mineTag">'+badge+'</span></div>';
-    const privacy=local?'<p class="mineFine">本機版只會將 key 傳去你揀嘅供應商。查價經自己電腦處理，唔經羽田便公開服務。</p>':'<p class="mineFine">Key 由呢個瀏覽器直接交畀 SearchAPI。羽田便伺服器收唔到你嘅 key、收藏或返工設定。SearchAPI 會按佢哋嘅政策處理航線同日期。</p>';
+    const privacy=local?'<p class="mineFine">本機版只會將 key 傳去你揀嘅供應商。查價經自己電腦處理，唔經羽田便公開服務。</p>':'<p class="mineFine">瀏覽器直接將 key 交畀 SearchAPI，由供應商處理航線同日期。只用私人 API 時，如要補查營運班表，只會向羽田便提交來回日期。伺服器收唔到你嘅 key、收藏或返工設定。</p>';
     const mode='<label class="mineInput"><span>幾時使用</span><select id="keyMode"><option value="fallback">售票頁有缺價時自動補查</option><option value="first">只用私人 API 查參考價</option></select></label>';
     const clear=exists||active?'<button type="button" id="forgetKey" class="plain">移除 key</button>':"";
     if(active){

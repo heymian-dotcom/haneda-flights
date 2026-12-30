@@ -86,3 +86,26 @@ test("A late consent prompt requires a fresh hover, and only essential cookies",
  await assert.rejects(choose(denied,control,row),/challenge/)
  assert.equal(order.length,4)
 })
+
+test("Timetable-only requests send no key or working hours, poll the original job and cannot read fares",async t=>{
+ const requests=[],id=crypto.randomUUID(),today=Date.now()
+ const days=calendar.map(day=>({...day,checked:today-1000}))
+ const send=async(url,opts)=>{
+  requests.push({path:new URL(url).pathname,method:opts.method,body:opts.body,headers:opts.headers,credentials:opts.credentials})
+  return Response.json({dates:[date],calendarOnly:true,id,
+   ...requests.length===1?{status:"queued"}:{status:"done",audit:{calendar:days,sales:[{price:0}]}}})
+ }
+ const before=globalThis.fetch
+ t.after(()=>{globalThis.fetch=before})
+ globalThis.fetch=send
+ const found=await live.timetable([date],{pause:async()=>{}})
+ assert.deepEqual(found,days)
+ assert.deepEqual(requests,[
+   {path:"/calendar",method:"POST",body:JSON.stringify({dates:[date]}),headers:undefined,credentials:"omit"},
+   {path:"/result",method:"GET",body:undefined,headers:undefined,credentials:"omit"}
+ ])
+ globalThis.fetch=async()=>Response.json({dates:[date],status:"done",calendar:days})
+ await assert.rejects(live.timetable([date]),/invalid/)
+ globalThis.fetch=async()=>Response.json({calendarOnly:true,dates:[date],status:"done",calendar:days})
+ assert.deepEqual(await live.timetable([date]),days)
+})

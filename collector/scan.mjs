@@ -12,6 +12,28 @@ export function validPairs(dates){
    return isPair({depart,back},localDay(Date.now()))
  })
 }
+// Timetables only. This path never opens a fare, submits credentials,
+// or selects an itinerary. A missing direction must stay missing.
+export async function lookupDays(browser,dates,existing,{load=operating,maxAge=18*3600000}={}){
+ if(!validPairs(dates))throw Error("Invalid date set")
+ const days=[],missing=new Map(),now=Date.now()
+ for(const date of dates)for(const [i,day] of date.split("/").entries()){
+   const cached=existing.find(d=>d.date===day&&d.i===i&&d.checked<=now&&now-d.checked<Math.min(maxAge,86400000)&&d.rows?.length)
+   if(cached){if(!days.includes(cached))days.push(cached)}
+   else missing.set(i+day,{i,day})
+ }
+ if(!missing.size)return days
+ const ctx=await publicContext(browser)
+ try{
+   for(const {i,day} of missing.values()){
+     try{
+       const rows=await load(ctx,{depart:day,back:day},i)
+       if(rows?.length&&rows.every(r=>r.date===day))days.push({date:day,i,rows,checked:Date.now()})
+     }catch(e){if(reason(e)==="challenge")break}
+   }
+ }finally{await ctx.close().catch(()=>{})}
+ return days
+}
 export function confirm(result,calendar,op,now=Date.now()){
  if(!result.detail||!result.legs?.every(l=>l.op===op))return
  const schedule=result.legs.map((leg,i)=>{

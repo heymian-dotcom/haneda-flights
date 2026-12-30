@@ -81,16 +81,6 @@ globalThis.hanedaPersonalAPI=(()=>{
     let used=0,remaining=0,problem="",stop=false;
     const state=status=>({started,updated:Date.now(),status,dates,time,rows:structuredClone(rows),personal:true,used,problem});
     const emit=()=>{if(!signal?.aborted)update(state("running"));};
-    if(live.local&&dates.some(date=>date.split("/").some((s,i)=>
-        !calendar.some(d=>d.date===s&&d.i===i&&d.checked<=started&&started-d.checked<age)))){
-      // Local mode can verify new dates in its own fresh Chrome context.
-      // This request contains no API key or private account information.
-      rows.forEach(r=>{if(!r.quote)r.phase="schedule";});emit();
-      try{
-        const res=await fetch("/check/calendar",{method:"POST",body:JSON.stringify({dates}),signal,credentials:"omit",redirect:"error",cache:"no-store"});
-        if(res.ok)calendar=[...live.readDays((await res.json()).calendar,dates),...calendar];
-      }catch{if(signal?.aborted)throw error("cancelled");}
-    }
     const groups=[];
     for(const date of dates){
       const [depart,back]=date.split("/"),d={depart,back};

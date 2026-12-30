@@ -6,8 +6,8 @@ import {once} from "node:events"
 import {readFile} from "node:fs/promises"
 import {spawn} from "node:child_process"
 import {isDeepStrictEqual} from "node:util"
-import {launch,chromePath,publicContext,operating,reason} from "./find.mjs"
-import {scan,validPairs} from "./scan.mjs"
+import {launch,chromePath,operating} from "./find.mjs"
+import {scan,validPairs,lookupDays} from "./scan.mjs"
 import {readBoard,combine} from "./board.mjs"
 import {previous} from "./publish.mjs"
 import {accountQuota} from "./google.mjs"
@@ -116,18 +116,8 @@ export async function localApp({port=43791,open=launch,collect=scan,load=operati
    if(current||loading)return failed("busy",409)
    loading=true
    try{
-     await withBrowser(async b=>{
-      const ctx=await publicContext(b)
-      try{
-       for(const {i,date} of missing()){
-        if(days(dates).some(d=>d.i===i&&d.date===date))continue
-        try{
-         const rows=await load(ctx,{depart:date,back:date},i)
-         combine(board,[{date,i,rows,checked:Date.now()}])
-        }catch(e){if(reason(e)==="challenge")break}
-       }
-      }finally{await ctx.close().catch(()=>{})}
-     })
+     const found=await withBrowser(b=>lookupDays(b,dates,board.calendar,{load,maxAge:age}))
+     combine(board,found)
      return success({calendar:days(dates)})
    }finally{loading=false}
  }

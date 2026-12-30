@@ -4,7 +4,7 @@ import {createPrivateKey,sign} from "node:crypto"
 import {readFileSync} from "node:fs"
 import {setTimeout as pause} from "node:timers/promises"
 import {launch} from "./find.mjs"
-import {scan,validPairs} from "./scan.mjs"
+import {scan,validPairs,lookupDays} from "./scan.mjs"
 import {readBoard,combine} from "./board.mjs"
 import {previous} from "./publish.mjs"
 import {evidence} from "./evidence.mjs"
@@ -29,6 +29,7 @@ export async function serve({open=launch,endpoint,keyFile,record}){
  const close=()=>{done=true;runner?.close().catch(()=>{})}
  process.once("SIGTERM",close);process.once("SIGINT",close)
  async function run(job){
+  if(job.calendarOnly!==undefined&&(job.calendarOnly!==true||job.time!==undefined))return
   if(!validPairs(job.dates)||!globalThis.hanedaTimes.validSearch(job.time,job.dates)||!/^[-a-f0-9]{36}$/.test(job.id)||Date.now()-job.started>65000)return
   let result={rows:[]},audit,checkpoint,busy=false,dirty=false,expired=false
   const snapshot=outcome=>{
@@ -54,10 +55,16 @@ export async function serve({open=launch,endpoint,keyFile,record}){
    setTimeout(flush,400).unref()
   }
   const beat=setInterval(flush,16000)
-  const timer=setTimeout(()=>{runner?.close().catch(()=>{})},660000)
-  console.log("started",job.dates.length,"public date pairs")
+  const timer=setTimeout(()=>{runner?.close().catch(()=>{})},job.calendarOnly?95000:660000)
+  console.log("started",job.dates.length,job.calendarOnly?"timetable checks":"public date pairs")
   try{
    runner=await open()
+   if(job.calendarOnly){
+     const calendar=await lookupDays(runner,job.dates,board.calendar)
+     audit=evidence({sales:[],calendar},job.dates,job.started)
+     combine(board,audit.calendar)
+     return
+   }
    archive=archive.filter(q=>Date.now()-q.observedAt<172800000).slice(0,512)
    const outcome=await scan(runner,job.dates,structuredClone(board.calendar),report,{archive,time:job.time,maxScheduleAge:18*3600000,checkpoint:snapshot})
    audit=evidence(outcome,job.dates,job.started)

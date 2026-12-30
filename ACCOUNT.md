@@ -28,6 +28,8 @@ detach()
 
 備份內可選嘅 API 設定有 `provider`、`key` 同 `mode`。舊備份冇 `provider` 時只會用 SearchAPI。SerpApi 嘅私人 key 只可喺 `127.0.0.1` 本機版啟用，由該電腦傳送到 SerpApi。公開網站還原時只會讀取其他資料，唔會改用另一間供應商。
 
+只用私人 API 查價時，瀏覽器會先用已載入嘅當日班表。欠缺班表先向 `/calendar` 提交來回日期。呢個請求毋須登入，唔可以包含 API key、登入憑證、工作條件、活動或時段。公開服務只會要求查營運班次。冇兩程班表嘅日期組合唔會用私人 API 搜尋。
+
 ## 驗證
 
 `node --test collector/privacy.test.mjs collector/personal.browser.mjs` 覆蓋加密、還原、篩選、登出、私人 key 及資料傳送範圍。測試使用模擬嘅 Google Drive 同 SearchAPI 回應。正式登入模組接通後，要另行用獲授權帳戶確認實際雲端備份同還原。

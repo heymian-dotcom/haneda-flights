@@ -71,3 +71,21 @@ test("The desktop SerpApi path has a fixed host and fare parameters, and never r
  assert.equal(response.best_flights[0].price,3950)
  assert.deepEqual(requests,["/account.json","/search.json"])
 })
+
+test("Private timetable lookup reuses fresh dates, loads a shared return just once and does not invent missing days",async()=>{
+ const {lookupDays}=await import("./scan.mjs")
+ const [depart,back]=pair.split("/"),extra=plus(today,40)
+ let closed=0
+ const browser={newContext:async()=>({close:async()=>{closed++}})}
+ const requests=[],cache=[{i:0,date:depart,checked:Date.now(),rows:[{date:depart}]}]
+ const days=await lookupDays(browser,[pair,extra+"/"+back],cache,{load:async(ctx,d,i)=>{
+  requests.push([d.depart,i])
+  if(!i)throw Error("missing")
+  return [{date:d.back}]
+ }})
+ assert.equal(closed,1)
+ assert.equal(days.length,2)
+ assert.deepEqual(requests,[[back,1],[extra,0]])
+ assert.deepEqual(days.map(d=>d.date),[depart,back])
+ await assert.rejects(lookupDays(browser,[pair,pair],[]))
+})

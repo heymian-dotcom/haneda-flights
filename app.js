@@ -95,7 +95,7 @@
   // Keep an explicit date/time comparison local to its view. It must not
   // replace a lower unrestricted price when the user switches back.
   const clockRanges=globalThis.hanedaTimes,T=globalThis.hanedaTokyo;
-  let trip=null,tripPrices=[],revision=0,profile,privatePrices=[],usingPrivate=false;
+  let trip=null,tripPrices=[],revision=0,profile,privatePrices=[],usingPrivate=false,loadingTimetable=false;
   const todayHK=()=>hk(Date.now()).slice(0,10);
   const forTrip=q=>!trip||((trip.visit||pair(q)===trip.date)&&clockRanges.matches(q.legs,trip.time));
   const recommended=q=>live.onBoard(q,data.log);
@@ -469,7 +469,7 @@
     const ref=rows.filter(r=>r.quote?.source==="google"&&fresh(r.quote)).length;
     const doneLabel=ref?"今輪 "+(got-ref)+" 個售票頁連稅價 · "+ref+" 個參考價":
       got?"今輪核到 "+got+" / "+rows.length+" 個連稅價。":"";
-    const label=busy&&usingPrivate?"私人 API 查價中 · 已有 "+got+" / "+rows.length+" 個報價":busy?(waiting?"另一組日期查緊 · 會自動接住查":progressText):
+    const label=busy&&loadingTimetable?"核對兩程營運班表 · 未用私人額度":busy&&usingPrivate?"私人 API 查價中 · 已有 "+got+" / "+rows.length+" 個報價":busy?(waiting?"另一組日期查緊 · 會自動接住查":progressText):
       [doneLabel,failure].filter(Boolean).join(" ");
     const recovery=$("#runRecovery");
     recovery.hidden=busy||!failure;
@@ -551,7 +551,7 @@
   const dateSelection=()=>JSON.stringify([filters.date,filters.out,filters.back,trip?.date,trip?.dates,trip?.time]);
   function leaveSearch(){
     revision++;clearInterval(elapseTimer);profile?.cancel();
-    usingPrivate=false;privatePrices=[];
+    usingPrivate=false;loadingTimetable=false;privatePrices=[];
     busy=false;waiting=false;liveView=false;batch=null;failure="";queries=[];
     selected.clear();onlySaved=false;live.remember(null);
   }
@@ -663,12 +663,15 @@
         // If the live job returned only a subset, its newly checked
         // calendars may now cover a previously unseen date pair.
         if(!privateOnly&&!publicFailure)await readEarlier(queries,time,obsolete);
-        // The downloaded desktop board can be weeks old. Load exactly the
-        // missing timetables locally before spending any personal quota.
-        if(live.local&&!obsolete()&&queries.some(pair=>pair.split("/").some((date,i)=>
-          !data.calendar.some(d=>d.date===date&&d.i===i&&Date.now()-d.checked<86400000&&d.rows?.length)))){
-          const days=await live.localCalendar(queries).catch(()=>[]);
-          if(!obsolete())mergeCalendar(days);
+        // An API-only search may be for entirely new dates. Fetch just the
+        // missing timetables first. Do not repeat a failed public fare job.
+        const needsSchedule=queries.filter(pair=>pair.split("/").some((date,i)=>
+          !data.calendar.some(d=>d.date===date&&d.i===i&&d.checked<=Date.now()&&Date.now()-d.checked<86400000&&d.rows?.length)));
+        if((live.local||privateOnly)&&needsSchedule.length&&!obsolete()&&profile.mode()===personal&&!document.hidden){
+          loadingTimetable=true;statusPanel();
+          const cancel=()=>obsolete()||profile.mode()!==personal||document.hidden;
+          const days=await live.timetable(needsSchedule,{obsolete:cancel}).catch(()=>[]);
+          if(!obsolete()){loadingTimetable=false;mergeCalendar(days);}
         }
         if(obsolete())return;
         if(document.hidden||profile.mode()!==personal)throw Error("cancelled");
@@ -694,7 +697,7 @@
       }
     }finally{
       if(!obsolete()){
-        busy=false;waiting=false;usingPrivate=false;clearInterval(elapseTimer);
+        busy=false;waiting=false;usingPrivate=false;loadingTimetable=false;clearInterval(elapseTimer);
         if(manual&&!cancelled){
           try{profile.record(queries,time,trip?.visit,currentRows());}
           catch{feedback("呢部裝置未能保存查價紀錄。");}
