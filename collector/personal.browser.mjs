@@ -10,7 +10,7 @@ import {localApp} from "./desktop.mjs"
 import {plus,localDay} from "./segments.ts"
 const date=n=>plus(localDay(Date.now()),n)
 const origin="http://localhost"
-const permitted=new Set(["index.html","style.css","favicon.svg","fuji.webp","app.js","tokyo.js","calendar.js","fares.js","schedule.js","live.js","planner.js","times.js","vault.js","personal.js","fare-source.js","personal-api.js"])
+const permitted=new Set(["index.html","redirect.js","style.css","favicon.svg","fuji.webp","app.js","tokyo.js","calendar.js","fares.js","schedule.js","live.js","planner.js","times.js","vault.js","personal.js","fare-source.js","personal-api.js"])
 const executablePath=process.env.CHROMIUM_PATH||["/usr/bin/chromium","/usr/bin/google-chrome"].find(existsSync)
 const pair=date(21)+"/"+date(25),legs=pair.split("/").map((date,i)=>({
   date,arrive:date,op:"CX",number:i?"CX543":"CX542",dep:i?"10:10":"16:30",arr:i?"14:25":"21:15"

@@ -13,7 +13,7 @@ import {previous} from "./publish.mjs"
 import {accountQuota} from "./google.mjs"
 import "../times.js"
 
-const files=new Set(["index.html","style.css","favicon.svg","fuji.webp","app.js","tokyo.js","calendar.js",
+const files=new Set(["index.html","redirect.js","style.css","favicon.svg","fuji.webp","app.js","tokyo.js","calendar.js",
   "fares.js","schedule.js","live.js","planner.js","times.js","vault.js","personal.js","fare-source.js","personal-api.js"])
 const types={html:"text/html",js:"text/javascript",css:"text/css",svg:"image/svg+xml",webp:"image/webp"}
 const expired=900000,age=86400000

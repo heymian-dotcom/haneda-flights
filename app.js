@@ -59,7 +59,7 @@
     if(q)u.searchParams.set("flight",q.id);
     const title="羽田便 · 香港來回東京羽田";
     const text=q?md(q.legs[0].date)+"去，"+md(q.legs[1].date)+"返 · "+numbers(q)+(q.price?" · "+stamp(q.observedAt)+(checkout(q)?" 來回連稅":" 比價網參考")+" HK$"+cash(q.price)+"，以訂票頁為準。":" · 班表參考，未確認票價。"):title;
-    const url = u.protocol==="file:"||live.local?"https://heymian-dotcom.github.io/haneda-flights/"+u.search:u.href;
+    const url = u.protocol==="file:"||live.local||u.hostname==="heymian-dotcom.github.io"?"https://haneda.cloud.run/"+u.search:u.href;
     if(navigator.share){
       try {await navigator.share({title,text,url});return;}catch(e){if(e.name==="AbortError")return;}
     }
