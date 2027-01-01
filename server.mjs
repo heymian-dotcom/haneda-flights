@@ -7,6 +7,7 @@ import {once} from "node:events";
 import {readFile} from "node:fs/promises";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {createPress} from "./press.mjs";
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_DATA_BASE_URL = "https://raw.githubusercontent.com/heymian-dotcom/haneda-flights/main/";
@@ -26,6 +27,7 @@ const ASSETS = new Map([
   ["live.js", "text/javascript; charset=utf-8"],
   ["planner.js", "text/javascript; charset=utf-8"],
   ["times.js", "text/javascript; charset=utf-8"],
+  ["quota.js", "text/javascript; charset=utf-8"],
   ["vault.js", "text/javascript; charset=utf-8"],
   ["personal.js", "text/javascript; charset=utf-8"],
   ["fare-source.js", "text/javascript; charset=utf-8"],
@@ -82,6 +84,7 @@ function resolveAssetName(rawUrl) {
   }
   if (pathname === "/") return "index.html";
   if (pathname === "/healthz") return "__healthz__";
+  if (pathname === "/press") return "__press__";
   let decoded;
   try {
     decoded = decodeURIComponent(pathname.slice(1));
@@ -114,6 +117,7 @@ export async function startServer({
   refreshWaitMs = 2_500,
   upstreamTimeoutMs = 4_500,
   fetchImpl = fetch,
+  press: pressOptions = {},
 } = {}) {
   const staticCache = new Map();
   async function loadDiskAsset(name) {
@@ -136,8 +140,8 @@ export async function startServer({
   };
   let inflightRefresh = null;
 
-  async function fetchBoardText(fileName) {
-    const target = new URL(fileName, dataBaseUrl.endsWith("/") ? dataBaseUrl : dataBaseUrl + "/");
+  async function fetchBoardText(fileName, base = dataBaseUrl) {
+    const target = new URL(fileName, base.endsWith("/") ? base : base + "/");
     const res = await fetchImpl(target.href, {
       cache: "no-store",
       redirect: "error",
@@ -153,15 +157,18 @@ export async function startServer({
     return text;
   }
 
-  function triggerBoardRefresh() {
+  function triggerBoardRefresh(sha) {
     if (!dataBaseUrl) return null;
     if (inflightRefresh) return inflightRefresh;
-    if (board.checkedAt && Date.now() - board.checkedAt < refreshTtlMs) return null;
+    if (!sha && board.checkedAt && Date.now() - board.checkedAt < refreshTtlMs) return null;
+    // The address of a branch can be cached for minutes after a publish.
+    // The address of one commit cannot be out of date.
+    const base = sha && dataBaseUrl === DEFAULT_DATA_BASE_URL ? dataBaseUrl.replace("/main/", `/${sha}/`) : dataBaseUrl;
     inflightRefresh = (async () => {
       try {
         const [scheduleRaw, faresRaw] = await Promise.all([
-          fetchBoardText("schedule.js"),
-          fetchBoardText("fares.js"),
+          fetchBoardText("schedule.js", base),
+          fetchBoardText("fares.js", base),
         ]);
         const parsedSchedule = parseSchedule(scheduleRaw);
         const parsedFares = parseFares(faresRaw);
@@ -199,8 +206,50 @@ export async function startServer({
     return name === "fares.js" ? board.fares : board.schedule;
   }
 
+  const press = createPress({
+    readLog: () => parseSchedule(board.schedule.toString("utf8"))?.data.log,
+    onDone: async sha => {
+      await inflightRefresh;
+      await triggerBoardRefresh(sha);
+    },
+    ...pressOptions,
+  });
+
+  async function handlePress(req, res) {
+    const send = ({code, body}) => {
+      res.writeHead(code, {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"});
+      res.end(req.method === "HEAD" ? undefined : JSON.stringify(body));
+    };
+    if (req.method !== "POST") {
+      const at = new URL(req.url, "http://localhost").searchParams.get("at");
+      return send(at === null ? {code: 200, body: {enabled: press.enabled}} : await press.progress(Number(at)));
+    }
+    // Only this site's own page may press, never a link or another site.
+    let origin;
+    try { origin = new URL(req.headers.origin).host; } catch { origin = ""; }
+    if (!origin || origin !== req.headers.host || ["cross-site", "same-site"].includes(req.headers["sec-fetch-site"]) ||
+        !/^application\/json\b/.test(req.headers["content-type"] || "")) return send({code: 403, body: {error: "access"}});
+    let raw = "", input;
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 200) return send({code: 400, body: {error: "dates"}});
+    }
+    try { input = JSON.parse(raw); } catch { return send({code: 400, body: {error: "dates"}}); }
+    // Cloud Run appends the address it saw itself, so only the last counts.
+    const visitor = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",").at(-1).trim();
+    await triggerBoardRefresh();
+    return send(await press.start(input?.date, visitor));
+  }
+
   const server = createServer(async (req, res) => {
     setSecurityHeaders(res, req);
+    if (resolveAssetName(req.url) === "__press__" && ["GET", "HEAD", "POST"].includes(req.method)) {
+      try { await handlePress(req, res); } catch {
+        if (!res.headersSent) res.writeHead(500, {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"});
+        res.end();
+      }
+      return;
+    }
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405, {
         "Allow": "GET, HEAD",

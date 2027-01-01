@@ -390,5 +390,40 @@ window.liveFares=(()=>{
     for(const q of price)if(!result.some(x=>x.q.days===q.days))push(q,"另一行程");
     return result;
   }
-  return {local,timetable,readDays,run,restore,remember,operators,ongoing,phases,latest,onBoard,serviceMap,publishedAfter,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked,googleFlightsURL};
+  // The shared monthly allowance. A press asks this site's own server to
+  // start one refresh. Fares arrive only through the published board.
+  async function ask(query="",body){
+    const ctrl=new AbortController(),stop=setTimeout(()=>ctrl.abort(),15000);
+    try{
+      const response=await fetch("./press"+query,{method:body?"POST":"GET",cache:"no-store",credentials:"omit",redirect:"error",signal:ctrl.signal,
+        ...body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{}});
+      const reply=await response.json();
+      if(!response.ok)throw Error(reply.error||"offline");
+      return reply;
+    }finally{clearTimeout(stop);}
+  }
+  async function pressOpen(){
+    if(local||!/^https?:$/.test(globalThis.location?.protocol||""))return false;
+    try{return (await ask()).enabled===true;}catch{return false;}
+  }
+  async function press(date,{obsolete=()=>false,pause=ms=>new Promise(done=>setTimeout(done,ms))}={}){
+    if(!pairOK(date))throw Error("dates");
+    const {at}=await ask("",{date});
+    if(!Number.isSafeInteger(at))throw Error("invalid");
+    let failures=0;
+    for(const until=Date.now()+600000;Date.now()<until;){
+      await pause(8000);
+      if(obsolete())throw Error("cancelled");
+      try{
+        const {status}=await ask("?at="+at);
+        failures=0;
+        if(status==="done")return;
+        if(status==="failed")throw Error("failed");
+      }catch(e){
+        if(e.message==="failed"||++failures>=4)throw e;
+      }
+    }
+    throw Error("expired");
+  }
+  return {local,pressOpen,press,timetable,readDays,run,restore,remember,operators,ongoing,phases,latest,onBoard,serviceMap,publishedAfter,pick,parse,pairOK,validate,history,stored,cache,recent,recentlyChecked,googleFlightsURL};
 })();

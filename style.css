@@ -959,3 +959,11 @@ main.wide{padding-top:1.1rem}
 }
 .localTag{font-size:.7rem;padding:3px 6px;border-radius:5px;letter-spacing:0;color:var(--green);background:#e8f5ed}
 @media(max-width:400px){.brand:has(.localTag) .brandIcon{display:none}}
+
+#quota{margin:.85rem 0 0;padding:.75rem 1rem;border:1px solid var(--rule);border-radius:14px;background:var(--paper);font-size:.9rem;line-height:1.6}
+#quota[hidden]{display:none}
+#quota p{margin:0}
+#quotaText{font-weight:630}
+#quotaNote{color:var(--soft);font-size:.86rem}
+#quota.low{border-color:#d9a441;background:#fdf6e7}
+#quota.out{border-color:var(--red);background:var(--pink)}

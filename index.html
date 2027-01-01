@@ -15,19 +15,20 @@
 <meta property="og:image" content="https://haneda.cloud.run/fuji.webp">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="preconnect" href="https://haneda-live-fares.naoiyuki.chatgpt.site" crossorigin>
-<link rel="stylesheet" href="./style.css?v=24">
+<link rel="stylesheet" href="./style.css?v=26">
 <script defer src="./fares.js?v=24"></script>
-<script defer src="./schedule.js?v=24"></script>
+<script defer src="./schedule.js?v=26"></script>
 <script defer src="./planner.js?v=24"></script>
 <script defer src="./times.js?v=24"></script>
+<script defer src="./quota.js?v=26"></script>
 <script defer src="./tokyo.js?v=24"></script>
 <script defer src="./calendar.js?v=24"></script>
-<script defer src="./live.js?v=24"></script>
+<script defer src="./live.js?v=26"></script>
 <script defer src="./fare-source.js?v=24"></script>
 <script defer src="./personal-api.js?v=24"></script>
 <script defer src="./vault.js?v=24"></script>
 <script defer src="./personal.js?v=24"></script>
-<script defer src="./app.js?v=24"></script>
+<script defer src="./app.js?v=26"></script>
 </head>
 <body>
 <header><div class="wide nav">
@@ -65,6 +66,10 @@
     <div id="meter"><i id="barFill"></i></div>
   </div>
   <div id="proposals"></div>
+  <div id="quota" role="status" hidden>
+    <p id="quotaText"></p>
+    <p id="quotaNote"></p>
+  </div>
   <div id="runMore" hidden>
     <details id="runTable" hidden></details>
     <button class="textBtn" id="history" hidden>睇過往報價</button>
@@ -161,7 +166,7 @@
  <details class="scope">
   <summary>票價、班號同工作日點計？</summary>
   <p>售票頁連稅價由 TeaFlight Saver 提供，逐項核對機票、稅費同總額。<strong>Google Flights</strong> 只列來回參考價，未核實售票頁總額。兩種報價都會用 FlightConnections 當日嘅<a href="https://www.flightconnections.com/flights-from-hkg-to-hnd" target="_blank" rel="noopener noreferrer">去程</a>及<a href="https://www.flightconnections.com/flights-from-hnd-to-hkg" target="_blank" rel="noopener noreferrer">回程班表</a>對照營運航司、班號同時間。排除聯營、分開出票及轉機。</p><p>「比價網」指 Skyscanner 顯示嘅來回連稅參考價，未經售票頁覆核。「班表」只供比較已查日子嘅營運班次，未確認可合併出票、售價或餘位。</p>
-  <p>查價時間以香港時間計。15 分鐘後標為上次報價，48 小時後退出推薦。每日約 08:17 同 20:17 喺後台輪換查快運、國泰、日航同 ANA 嘅最新價格，GitHub 排隊有機會延遲，唔使開住網頁。首頁按最近一輪核到嘅價同之後嘅新報價做推薦，保留每張票原本嘅查價時間。如果某輪核唔到價，會列明原因，之前核實嘅價會標為上次報價。每張航班詳情頁均提供一鍵直達 Google Flights 同 Skyscanner 嘅核價連結；實際售價及餘位以訂票前確認為準。</p>
+  <p>查價時間以香港時間計。15 分鐘後標為上次報價，48 小時後退出推薦。每日約 08:17、12:17 同 20:17 喺後台輪換查快運、國泰、日航同 ANA 嘅最新價格，GitHub 排隊有機會延遲，唔使開住網頁。首頁按最近一輪核到嘅價同之後嘅新報價做推薦，保留每張票原本嘅查價時間。如果某輪核唔到價，會列明原因，之前核實嘅價會標為上次報價。每張航班詳情頁均提供一鍵直達 Google Flights 同 Skyscanner 嘅核價連結；實際售價及餘位以訂票前確認為準。</p>
   <p>喺「自訂日期同時間」揀「必須喺東京」，可以揀一日或幾個唔連續嘅日子。預設全日留喺東京，亦可逐日改時段。只計一趟來回，按羽田實際預定抵達日期同時間、回程起飛日期同時間核對。預設另留 90 分鐘入境同出市區、3 小時去機場同辦手續，可以取消預留。請按目的地同活動時間自行預鬆交通同延誤。首次配對會先睇最多四組日期嘅相符紀錄，再揀最多兩組來回即時查價。亦可以再比其他日子。</p>
   <p>起降時間均為當地時間，+1 即翌日。行程由出發計至實際抵港日，首尾都計。工作日按香港星期一至五扣除<a href="https://www.gov.hk/tc/about/abouthk/holiday/" target="_blank" rel="noopener noreferrer">公眾假期</a>，實際請假日數按你嘅返工同 WFH 設定計算。紅眼指跨午夜抵達，或當地 06:00 前起飛。公開查價只提交候選來回日期同機場時限，唔會提交活動清單、收藏或返工設定。手動查價紀錄會留喺呢部裝置，可以喺「我的」清除或加密備份。自備 SearchAPI key 只會直接傳送到 SearchAPI。呢部機同伺服器會保留同日航班嘅最近報價，最多 48 小時。</p>
  </details>

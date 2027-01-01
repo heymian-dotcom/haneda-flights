@@ -376,7 +376,30 @@
       return '<section class="dailyDay"><h3>'+labelDates(r.date)+(r.evening?" · 晚去早返":"")+'</h3><ul>'+lines+'</ul></section>';
     }).join("");
     const coverage=log.history.filter(x=>Date.now()-x.at<14*day).length;
-    $("#dailyBody").innerHTML='<div class="dailyGrid">'+days+'</div>'+(extra?'<p>另查星期四 18:00 或之後由香港出發、星期一 07:30 或之前抵港嘅航班。實際扣假會跟你嘅返工同 WFH 設定計。</p>':"")+'<p>每日約 08:17、20:17 喺後台輪換查價，唔使開住呢頁。最近 14 日後台查過 '+coverage+' 組日期。時間以香港時間顯示，未核到價唔代表冇機位。</p><a href="https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml" target="_blank" rel="noopener noreferrer">查看更新紀錄</a>';
+    $("#dailyBody").innerHTML='<div class="dailyGrid">'+days+'</div>'+(extra?'<p>另查星期四 18:00 或之後由香港出發、星期一 07:30 或之前抵港嘅航班。實際扣假會跟你嘅返工同 WFH 設定計。</p>':"")+'<p>每日約 08:17、12:17、20:17 喺後台輪換查價，唔使開住呢頁。最近 14 日後台查過 '+coverage+' 組日期。時間以香港時間顯示，未核到價唔代表冇機位。</p><a href="https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml" target="_blank" rel="noopener noreferrer">查看更新紀錄</a>';
+  }
+  // The allowance is read from the last published check. Never present an
+  // estimate as the provider's own count, and always say when it was read.
+  let pressReady=false,pressing="";
+  function manualLeft(){
+    const q=data.log?.quota;
+    return globalThis.hanedaQuota?.valid(q)&&!hanedaQuota.renewed(q)?hanedaQuota.split(q).manual:0;
+  }
+  function quotaInfo(){
+    const box=$("#quota"),q=data.log?.quota;
+    box.hidden=live.local||onlySaved||!globalThis.hanedaQuota?.valid(q);
+    if(box.hidden)return;
+    const {reserved,manual,presses}=hanedaQuota.split(q);
+    const renew=q.resetAt>Date.now()?md(hk(q.resetAt).slice(0,10)):"";
+    const over=hanedaQuota.renewed(q),none=manual<hanedaQuota.AUTO;
+    box.className=over?"":none?"out":presses<=3?"low":"";
+    $("#quotaText").textContent=over?"Google Flights 查價額度已經續期":
+      "Google Flights 查價額度：今個月仲剩 "+q.left+" / "+q.limit+" 次";
+    $("#quotaNote").textContent=over?"下次自動更新之後會顯示新數字。":
+      (none?"手動額度已經用完"+(renew?"，"+renew+"續期後再有。":"，續期後再有。")+(reserved?"餘下留畀每日三次自動更新。":""):
+        (presses<=3?"手動額度就快用完。":"")+"自動更新預留 "+reserved+" 次。"+(pressReady?"手動仲可以查大約 "+presses+" 組日期，每組最多用 "+hanedaQuota.PRESS+" 次，大家共用，撳「即時查四間」先會用。":
+        "其餘 "+manual+" 次留畀手動查價，暫未開通。"))+
+      " "+timeOf(q.checked)+" 讀取"+(renew&&!none?" · "+renew+"續期":"")+"。";
   }
   function serviceInfo(){
     const routes=live.serviceMap(data),section=$("#routeLog");
@@ -469,7 +492,7 @@
     const ref=rows.filter(r=>r.quote?.source==="google"&&fresh(r.quote)).length;
     const doneLabel=ref?"今輪 "+(got-ref)+" 個售票頁連稅價 · "+ref+" 個參考價":
       got?"今輪核到 "+got+" / "+rows.length+" 個連稅價。":"";
-    const label=busy&&loadingTimetable?"核對兩程營運班表 · 未用私人額度":busy&&usingPrivate?"私人 API 查價中 · 已有 "+got+" / "+rows.length+" 個報價":busy?(waiting?"另一組日期查緊 · 會自動接住查":progressText):
+    const label=busy&&pressing?"Google Flights 查緊 "+pressing.split("/").map(short).join(" – ")+" · 大約要 2 至 3 分鐘":busy&&loadingTimetable?"核對兩程營運班表 · 未用私人額度":busy&&usingPrivate?"私人 API 查價中 · 已有 "+got+" / "+rows.length+" 個報價":busy?(waiting?"另一組日期查緊 · 會自動接住查":progressText):
       [doneLabel,failure].filter(Boolean).join(" ");
     const recovery=$("#runRecovery");
     recovery.hidden=busy||!failure;
@@ -545,14 +568,15 @@
     render();
   }
   function failText(e){
-    const messages={offline:"即時查價服務暫停，未有新價。",time:"請檢查指定時段。",dates:"呢組日期暫時未能查價。",busy:"另一組日期查緊，保留上次核價時間。",cooldown:"啱啱查過，請稍等片刻再試。",expired:"查價逾時，未能核實新價。",invalid:"資料未能核實，未有新價。"};
+    const messages={offline:"即時查價服務暫停，未有新價。",time:"請檢查指定時段。",dates:"呢組日期暫時未能查價。",busy:"另一組日期查緊，保留上次核價時間。",cooldown:"啱啱查過，請稍等片刻再試。",expired:"查價逾時，未能核實新價。",invalid:"資料未能核實，未有新價。",
+      quota:"今個月嘅手動查價額度已經用完。",recent:"呢組日期啱啱查過，唔使再用額度。",limit:"今日手動查價次數已滿，聽日再試。",failed:"Google Flights 今次查唔到價。"};
     return messages[e.message]||"暫時連唔到查價服務，未能核實新價。";
   }
   const dateSelection=()=>JSON.stringify([filters.date,filters.out,filters.back,trip?.date,trip?.dates,trip?.time]);
   function leaveSearch(){
     revision++;clearInterval(elapseTimer);profile?.cancel();
     usingPrivate=false;loadingTimetable=false;privatePrices=[];
-    busy=false;waiting=false;liveView=false;batch=null;failure="";queries=[];
+    busy=false;waiting=false;pressing="";liveView=false;batch=null;failure="";queries=[];
     selected.clear();onlySaved=false;live.remember(null);
   }
   // A cheaper combination found in a previous "more dates" round can
@@ -625,7 +649,7 @@
     initiated=Date.now();
     elapseTimer=setInterval(runClock,1000);
     render();
-    let cancelled=false;
+    let cancelled=false,pressed=false;
     try{
       if(trip?.matching&&!privateOnly){
         await shortlistVisit(time,obsolete);
@@ -652,6 +676,24 @@
           if(obsolete()||e.message==="cancelled")throw Error("cancelled");
           live.remember(null);
           publicFailure=failText(e);
+          // The live browser is away. A person's own press, and only that,
+          // may use the shared allowance for one date pair.
+          if(manual&&!personal&&time&&pressReady)publicFailure="共用額度只可以查全日航班。清除指定時段之後再撳一次。";
+          if(manual&&!personal&&!time&&pressReady&&manualLeft()<hanedaQuota.AUTO&&data.log?.quota)publicFailure=failText(Error("quota"));
+          if(manual&&!personal&&!time&&pressReady&&manualLeft()>=hanedaQuota.AUTO&&!["busy","cooldown"].includes(e.message)){
+            const chosen=eligibleDates()[0];
+            pressing=chosen;statusPanel();
+            try{
+              await live.press(chosen,{obsolete});
+              if(obsolete())throw Error("cancelled");
+              await pullBoard(obsolete);
+              publicFailure=all.some(q=>pair(q)===chosen&&q.price&&fresh(q))?"":failText(Error("failed"));
+              if(!publicFailure){pressed=true;return;}
+            }catch(err){
+              if(obsolete()||err.message==="cancelled")throw Error("cancelled");
+              publicFailure=failText(err);
+            }finally{if(!obsolete())pressing="";}
+          }
           // Recover signed receipts from a dropped connection without
           // crediting a different job or any prior search to this one.
           await readEarlier(queries,time,obsolete);
@@ -703,8 +745,9 @@
           catch{feedback("呢部裝置未能保存查價紀錄。");}
         }
         if(trip?.visit){trip.matching=false;saveVisit(null);}
-        if(!hasLivePrice())liveView=false;
+        if(pressed||!hasLivePrice())liveView=false;
         render();
+        if(pressed)feedback("已更新 Google Flights 參考價");
       }
     }
   }
@@ -731,7 +774,7 @@
     const filtered=scoped().filter(q=>matches(q,filters));
     const active=countFilters(filters);
     const count=all.filter(q=>saved.has(q.id)).length;
-    airlineButtons();statusPanel();recommend();explain(filtered);tripPanel();backgroundInfo();
+    airlineButtons();statusPanel();recommend();explain(filtered);tripPanel();backgroundInfo();quotaInfo();
     $("#favorites").innerHTML=icon("heart",18,onlySaved)+'收藏<span class="count">'+(count||"")+'</span>';
     $("#favorites").setAttribute("aria-pressed",String(onlySaved));
     $("#title").textContent=onlySaved?"收藏航班":filters.op?({UO:"快運",CX:"國泰",JL:"日航",NH:"ANA"})[filters.op]||"航班詳情":liveView?(trip?.visit?"已核價航班":"今輪航班"):"全部航班";
@@ -1526,4 +1569,5 @@
   window.addEventListener("pageshow",e=>{if(e.persisted)onVisit();});
   setInterval(expire,15000);
   onVisit();
+  live.pressOpen().then(open=>{if(open){pressReady=true;quotaInfo();}});
 })();

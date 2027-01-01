@@ -51,17 +51,34 @@ test("Google Flights deep-link URL matches between backend and browser and encod
  assert.notEqual(a,filtered)
 })
 
-test("Free-tier quota budgeter stays within 250 searches/month and never spends below reserve",()=>{
- const morning=Date.parse("2026-12-30T00:17:00Z") // 08:17 HKT
- const evening=Date.parse("2026-12-30T12:17:00Z") // 20:17 HKT
- const monthAhead=morning+30*86400000
- assert.equal(planBudget({left:250,renewalAt:monthAhead,now:morning}),5)
- assert.equal(planBudget({left:245,renewalAt:monthAhead,now:evening}),3)
- assert.equal(planBudget({left:250,renewalAt:monthAhead,now:morning,manual:true}),10)
- assert.equal(planBudget({left:5,renewalAt:monthAhead,now:morning}),0)
- assert.equal(planBudget({left:1,renewalAt:monthAhead,now:morning,manual:true}),0)
- assert.equal(planBudget({left:200,renewalAt:monthAhead,now:morning,maxCalls:4}),4)
- assert.equal(planBudget({left:3,renewalAt:monthAhead,now:morning,maxCalls:5}),3)
+test("Three small automatic runs a day leave the rest of 250 searches for manual presses",()=>{
+ const quota=globalThis.hanedaQuota
+ const start=Date.parse("2027-02-01T00:00:00Z"),end=Date.parse("2027-03-04T00:00:00Z") // 31 days
+ assert.equal(quota.runsLeft(end,start),93)
+ assert.deepEqual(quota.split({left:250,resetAt:end},start),{reserved:186,manual:64,presses:13})
+ assert.equal(planBudget({left:250,renewalAt:end,now:start}),2)
+ assert.equal(planBudget({left:250,renewalAt:end,now:start,manual:true}),5)
+ // Manual presses stop where the automatic runs still need the rest.
+ assert.equal(planBudget({left:189,renewalAt:end,now:start,manual:true}),3)
+ assert.equal(planBudget({left:187,renewalAt:end,now:start,manual:true}),0)
+ assert.equal(planBudget({left:187,renewalAt:end,now:start}),2)
+ assert.equal(planBudget({left:1,renewalAt:end,now:start}),0)
+ assert.equal(planBudget({left:0,renewalAt:end,now:start,manual:true}),0)
+ assert.equal(planBudget({left:250,renewalAt:end,now:start,manual:true,maxCalls:3}),3)
+ // Without a renewal date, hold back a full month.
+ assert.equal(quota.split({left:250,resetAt:0},start).reserved,186)
+ // The whole month, pressing at every chance: never above the allowance,
+ // and no automatic run goes without.
+ let left=250,auto=0,pressed=0
+ for(let now=start;now<end;now+=3600000){
+  for(const m of quota.starts)if((now%86400000)/60000<m&&m<=(now%86400000)/60000+60){
+   const n=planBudget({left,renewalAt:end,now:now+m*60000-now%86400000});assert.equal(n,2);left-=n;auto++
+  }
+  const n=planBudget({left,renewalAt:end,now:now+3600000-1,manual:true});left-=n;if(n)pressed++
+ }
+ assert.equal(auto,93)
+ assert.ok(pressed>=12)
+ assert.ok(left>=0)
 })
 
 test("Google Flights parser joins best_flights and other_flights and rejects stops, codeshares and split tickets",()=>{
@@ -173,8 +190,9 @@ test("scanGoogle checks cheapest carriers within budget, validates against timet
  // Budget = 3 (1 outbound + 2 cheapest carriers: UO & JL; CX skipped, NH notListed).
  const outcome=await scanGoogle([pair],calendar,{
   provider:{name:"serpapi",key:"SUPER_SECRET_KEY"},
-  fetchImpl,maxCalls:3,now
+  fetchImpl,maxCalls:3,manual:true,now
  })
+ assert.deepEqual([outcome.balance.left,outcome.balance.limit],[242,250])
  assert.equal(outcome.creditsUsed,3)
  assert.equal(outcome.budgetLeft,0)
  assert.equal(outcome.sales.length,2)

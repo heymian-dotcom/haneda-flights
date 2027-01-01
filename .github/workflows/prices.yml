@@ -6,8 +6,15 @@ on:
         description: 'Optional space-separated YYYY-MM-DD/YYYY-MM-DD pairs (leave blank for automatic rotation)'
         required: false
         default: ''
+      source:
+        description: 'Leave as owner. The website sets this to site.'
+        required: false
+        type: choice
+        options: [owner, site]
+        default: owner
   schedule:
-    - cron: '17 0,12 * * *'
+    # 08:17, 12:17 and 20:17 in Hong Kong. Keep in step with quota.js.
+    - cron: '17 0,4,12 * * *'
 permissions:
   contents: read
 concurrency:
@@ -35,6 +42,7 @@ jobs:
           SEARCHAPI_API_KEY: ${{ secrets.SEARCHAPI_API_KEY }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           INPUT_DATES: ${{ inputs.dates }}
+          REFRESH_SOURCE: ${{ inputs.source }}
         run: |
           code=0
           if [ -n "$INPUT_DATES" ]; then
@@ -43,7 +51,10 @@ jobs:
           else
             npm run refresh || code=$?
           fi
-          if [ "$code" = 2 ]; then
+          if [ "$code" = 3 ]; then
+            echo "::notice::These fares are still recent. No search was used."
+            exit 0
+          elif [ "$code" = 2 ]; then
             echo "::warning::No new fare. Publishing coverage only."
             echo "empty=yes" >> "$GITHUB_OUTPUT"
           elif [ "$code" != 0 ]; then
@@ -101,7 +112,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
       - name: Flag empty checks after publishing the failure details
-        if: needs.verify.outputs.empty == 'yes'
+        # A visitor can ask for dates with no fares. That is not a fault.
+        if: needs.verify.outputs.empty == 'yes' && inputs.source != 'site'
         env:
           REASON: ${{ needs.verify.outputs.reason }}
         run: |

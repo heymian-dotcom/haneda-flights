@@ -2,6 +2,7 @@
 // SerpApi (250 searches/month, no credit card) or SearchAPI.io, and cross-check
 // every flight leg against the dated FlightConnections operating timetable.
 import "../times.js"
+import "../quota.js"
 import {isPair,makeLeg,saleQuote} from "./browser.ts"
 import {operating,publicContext,reason} from "./find.mjs"
 import {code} from "./operator.ts"
@@ -22,32 +23,16 @@ function cleanError(err){
 }
 const fault=code=>Object.assign(Error(code),{code})
 
-// Compute a safe search budget for this run so the free monthly allowance
-// (250 searches/month on SerpApi) lasts the entire billing cycle at $0.
-export function planBudget({left,renewalAt,now=Date.now(),runsPerDay=2,manual=false,maxCalls}={}){
- const cap=Number.isInteger(maxCalls)&&maxCalls>0?maxCalls:null
- if(cap!==null)return left===undefined?cap:Math.min(cap,Math.max(0,left))
- if(left===undefined)return manual?5:3
- if(left<2)return 0
- if(manual)return Math.min(10,left)
- const reserve=4
- const usable=Math.max(0,left-reserve)
- if(usable<2)return 0
- const intervalMs=(24/runsPerDay)*3600000
- const fallbackEnd=Date.UTC(new Date(now).getUTCFullYear(),new Date(now).getUTCMonth()+1,1)
- const end=Number.isFinite(renewalAt)&&renewalAt>now?renewalAt:fallbackEnd
- const runsLeft=Math.max(1,Math.ceil(Math.max(intervalMs,end-now)/intervalMs))
- const avg=usable/runsLeft
- if(avg>=5)return Math.min(10,Math.floor(avg))
- const hkHour=new Date(now+8*3600000).getUTCHours()
- if(avg>=3.9){
-  // Alternate 5 credits in the morning (all 4 carriers) and 3 in the evening
-  // (cheapest 2 carriers) = 8/day <= 248/month across 31 days.
-  return Math.min(usable,hkHour<16?5:3)
- }
- if(avg>=2)return Math.floor(avg)
- // Very low remaining quota: run only in the morning with 2 credits (outbound + cheapest carrier).
- return hkHour<16?2:0
+// An automatic run spends just enough for one return fare: the outbound
+// list and the cheapest matched airline. Whatever the remaining automatic
+// runs of the month do not need is what a person may spend by pressing.
+export function planBudget({left,renewalAt,now=Date.now(),manual=false,maxCalls}={}){
+ const {AUTO,PRESS,split}=globalThis.hanedaQuota
+ const cap=Number.isInteger(maxCalls)&&maxCalls>0?maxCalls:Infinity
+ let budget=manual?PRESS:AUTO
+ if(left!==undefined)budget=Math.min(budget,manual?split({left,resetAt:renewalAt||0},now).manual:left)
+ budget=Math.min(budget,cap)
+ return budget<2?0:budget
 }
 
 export async function accountQuota(key,{fetchImpl=fetch}={}){
@@ -142,7 +127,7 @@ export async function scanGoogle(dates,existing,options={}){
  }
  let budget=planBudget({
   left:quota?.left,renewalAt:quota?.renewalAt,now,
-  runsPerDay:options.runsPerDay??2,manual:!!options.manual,maxCalls
+  manual:!!options.manual,maxCalls
  })
  log("Google Flights budget",budget,"searches for",dates.length,"date pairs")
 
@@ -281,5 +266,14 @@ export async function scanGoogle(dates,existing,options={}){
    if(!doneOps.has(op))rows.push({date:pair,op,phase:skipped(pair,op)?"skipped":unmatchedOps.has(op)?"unmatched":"notListed"})
   }
  }
- return {sales,calendar,rows,creditsUsed,budgetLeft:budget,refused:quotaExhausted}
+ // Read the balance again afterwards. The account page is free to read,
+ // and can lag a few seconds behind the searches just made.
+ let balance
+ if(quota?.left!==undefined){
+  const after=creditsUsed?await accountQuota(provider.key,{fetchImpl}):quota
+  const expected=Math.max(0,quota.left-creditsUsed)
+  balance={left:after?.left===undefined?expected:after.left<=quota.left?Math.min(after.left,expected):after.left,
+   limit:after?.limit??quota.limit??0,resetAt:after?.renewalAt??quota.renewalAt??0,checked:Date.now()}
+ }
+ return {sales,calendar,rows,creditsUsed,budgetLeft:budget,refused:quotaExhausted,...balance?{balance}:{}}
 }

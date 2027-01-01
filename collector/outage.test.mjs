@@ -17,6 +17,7 @@ const legs=[
  {op:"UO",number:"UO628",date:depart,arrive:plus(depart,1),dep:"19:55",arr:"00:45"},
  {op:"UO",number:"UO625",date:back,arrive:back,dep:"06:35",arr:"10:50"}
 ]
+const renews=plus(today,20)
 // Loaded before refresh.mjs in the child process only.
 const preload=`
 const depart=${JSON.stringify(depart)},arrive=${JSON.stringify(plus(depart,1))},back=${JSON.stringify(back)}
@@ -28,7 +29,7 @@ globalThis.fetch=async input=>{
  if(u.hostname.endsWith(".chatgpt.site"))return u.pathname==="/health"?json({online:false}):json({error:"offline"},503)
  if(u.hostname==="serpapi.com"&&process.env.TEST_PROVIDER==="refused")return json({error:"Invalid API key"},401)
  if(u.hostname==="serpapi.com"){
-  if(u.pathname==="/account.json")return json({plan_searches_left:250,searches_per_month:250})
+  if(u.pathname==="/account.json")return json({plan_searches_left:Number(process.env.TEST_LEFT||250),searches_per_month:250,plan_renewal_date:${JSON.stringify(renews)}})
   return json({other_flights:[u.searchParams.get("departure_token")?
    option({booking_token:"b"},"UO 625","HND",back+" 06:35","HKG",back+" 10:50"):
    option({departure_token:"d"},"UO 628","HKG",depart+" 19:55","HND",arrive+" 00:45")]})
@@ -42,13 +43,13 @@ const context={newPage:async()=>page,pages:()=>[],setDefaultTimeout(){},close:as
 export const chromium={launch:async()=>({newContext:async()=>context,close:async()=>{}})}
 `
 const quotes=text=>JSON.parse(text.slice("window.haneda = ".length,-2)).quotes
-function outage(env){
+function outage(env,history=[]){
  const dir=mkdtempSync(join(tmpdir(),"haneda-outage-"))
  try{
-  for(const name of ["collector","README.md","fares.js","package.json","times.js","fare-source.js"])cpSync(join(root,name),join(dir,name),{recursive:true})
+  for(const name of ["collector","README.md","fares.js","package.json","times.js","quota.js","fare-source.js"])cpSync(join(root,name),join(dir,name),{recursive:true})
   const checked=Date.now()-60000
   const calendar=legs.map((l,i)=>({i,date:l.date,checked,rows:[l]}))
-  writeFileSync(join(dir,"schedule.js"),"window.flightBoard = "+JSON.stringify({calendar,offers:[]})+";\n")
+  writeFileSync(join(dir,"schedule.js"),"window.flightBoard = "+JSON.stringify({calendar,offers:[],...history.length?{log:{began:checked,finished:checked,results:[],history,routes:[]}}:{}})+";\n")
   const stub=join(dir,"node_modules","playwright-core")
   mkdirSync(stub,{recursive:true})
   writeFileSync(join(stub,"package.json"),JSON.stringify({name:"playwright-core",type:"module",exports:"./index.js"}))
@@ -56,7 +57,7 @@ function outage(env){
   writeFileSync(join(dir,"preload.mjs"),preload)
   writeFileSync(join(dir,"output"),"")
   const before=readFileSync(join(dir,"fares.js"),"utf8")
-  const {SERPAPI_API_KEY,SEARCHAPI_API_KEY,NODE_TEST_CONTEXT,GITHUB_STEP_SUMMARY,GOOGLE_FLIGHTS_MAX_CALLS,...clean}=process.env
+  const {REFRESH_SOURCE,SERPAPI_API_KEY,SEARCHAPI_API_KEY,NODE_TEST_CONTEXT,GITHUB_STEP_SUMMARY,GOOGLE_FLIGHTS_MAX_CALLS,...clean}=process.env
   const run=spawnSync(process.execPath,["--import",pathToFileURL(join(dir,"preload.mjs")).href,"collector/refresh.mjs",depart+"/"+back],
    {cwd:dir,encoding:"utf8",timeout:60000,env:{...clean,GITHUB_ACTIONS:"true",GITHUB_EVENT_NAME:"schedule",GITHUB_OUTPUT:join(dir,"output"),...env}})
   const after=readFileSync(join(dir,"fares.js"),"utf8")
@@ -85,6 +86,8 @@ test("With both browsers down, the backup key alone publishes only fares matched
  assert.deepEqual(added[0].legs,legs)
  assert.equal(added[0].price,1498)
  assert.equal(added[0].source,"google")
+ // The balance shown on the site comes from the account after the search.
+ assert.deepEqual([r.log.quota.left,r.log.quota.limit,r.log.quota.resetAt],[248,250,Date.parse(renews)])
  assert.equal((r.out+r.output).includes("TEST_ONLY_KEY"),false)
 })
 test("A refused backup key changes no fare and never appears in the log",()=>{
@@ -99,4 +102,20 @@ test("The failure line only ever uses fixed words",()=>{
  assert.equal(odd,"No new fares. Live browser service: unavailable. GitHub browser: unavailable. Backup fare API: unavailable.")
  assert.equal(directState([{phase:"challenge"},{phase:"paused"}]),"blocked")
  assert.equal(directState([{phase:"notListed"},{phase:"paused"}]),"empty")
+})
+test("A visitor's press uses only the manual share and never repeats recent fares",()=>{
+ const key={SERPAPI_API_KEY:"TEST_ONLY_KEY",GITHUB_EVENT_NAME:"workflow_dispatch",REFRESH_SOURCE:"site"},date=depart+"/"+back
+ const done=outage(key)
+ assert.equal(done.code,0,done.out)
+ assert.equal(done.out.includes("Stage"),false)
+ assert.equal(done.log.results[0].status.UO,"verified")
+ const again=outage(key,[{date,at:Date.now()-1800000,count:1}])
+ assert.equal(again.code,3,again.out)
+ assert.equal(again.after,again.before)
+ const spent=outage({...key,TEST_LEFT:"40"})
+ assert.equal(spent.code,2,spent.out)
+ assert.equal(spent.after,spent.before)
+ assert.equal(spent.log.quota.left,40)
+ assert.match(reason(spent),/no quota or timetable/)
+ assert.equal(outage({...key,SERPAPI_API_KEY:""}).code,3)
 })

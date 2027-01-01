@@ -1,5 +1,6 @@
 // Deterministic selection for the existing daily check. The public list
 // has no access to a visitor's private work rules, filters or saved dates.
+import "../quota.js"
 import {holidays} from "./holidays.ts"
 import {localDay,plus} from "./segments.ts"
 import {latestByCarrier} from "./publish.mjs"
@@ -14,7 +15,7 @@ const labels=["verified","timeout","operator","tax","unmatched","expired","incom
 const fields=(v,list)=>v&&Object.keys(v).sort().join()===list.split(" ").sort().join()
 const time=n=>Number.isSafeInteger(n)&&n>0&&n<=Date.now()+60000
 export function checkLog(x){
- check(fields(x,"began finished results history routes")&&time(x.began)&&time(x.finished)&&x.began<=x.finished&&x.finished-x.began<3600000)
+ check((fields(x,"began finished results history routes")||fields(x,"began finished results history routes quota")&&globalThis.hanedaQuota.valid(x.quota))&&time(x.began)&&time(x.finished)&&x.began<=x.finished&&x.finished-x.began<3600000)
  check(Array.isArray(x.results)&&x.results.length<=12&&Array.isArray(x.history)&&x.history.length<=140)
  check(Array.isArray(x.routes)&&x.routes.length<=400)
  for(const r of x.results){
@@ -36,7 +37,7 @@ export function plan(archive,log,now=Date.now()){
  const available=[...new Set(previous.map(routeKey))]
  const checked=new Map((log?.history||[]).map(x=>[x.date,x.at]))
  const hour=new Date(now+28800000).getUTCHours()
- const slot=hour<14?0:hour<20?1:2
+ const slot=hour<11?0:hour<17?1:2
  const seed=Math.floor((now+28800000)/day)*3+slot
  const range=(from=1,to=90)=>Array.from({length:to-from+1},(_,i)=>from+i)
  const byDays=(offset,nights)=>plus(today,offset)+"/"+plus(today,offset+nights)
@@ -97,7 +98,7 @@ export function eveningPair(archive,log,selected,now=Date.now()){
  return possible.sort((a,b)=>(checked.get(a)||0)-(checked.get(b)||0)||
    Number(a.slice(0,10)<=anchor)-Number(b.slice(0,10)<=anchor)||a.localeCompare(b))[0]
 }
-export function summarize(board,initial,dates,rows,began,finished=Date.now(),evening){
+export function summarize(board,initial,dates,rows,began,finished=Date.now(),evening,quota){
  const old=board.log||{}
  const results=dates.map(date=>({date,...date===evening?{evening:true}:{},status:Object.fromEntries(ops.map(op=>{
    const r=rows.find(x=>x.date===date&&x.op===op)
@@ -120,6 +121,7 @@ export function summarize(board,initial,dates,rows,began,finished=Date.now(),eve
  }
  include(initial,true)
  include(board.calendar,false)
- board.log=checkLog({began,finished,results,history:[...history.values()].sort((a,b)=>b.at-a.at).slice(0,140),routes:[...routes.values()]})
+ board.log=checkLog({began,finished,results,history:[...history.values()].sort((a,b)=>b.at-a.at).slice(0,140),routes:[...routes.values()],
+   ...quota||old.quota?{quota:quota||old.quota}:{}})
  return board.log
 }

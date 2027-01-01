@@ -15,8 +15,8 @@ const board=readBoard(),initial=structuredClone(board.calendar)
 const requested=process.argv.slice(2)
 const googleProvider=detectProvider()
 const planned=requested.length?requested:plan(previous(),board.log,began)
-// Under the free-tier monthly quota, rotate across planned date pairs by
-// least-recently-checked time so all 4 periods stay fresh within 48 hours.
+// An automatic run can afford one date pair. Rotate across the planned
+// pairs by least-recently-checked time.
 const checkedAt=new Map((board.log?.history||[]).map(x=>[x.date,x.count>0?x.at:0]))
 const dates=!requested.length&&googleProvider
  ?[...planned].sort((a,b)=>(checkedAt.get(a)||0)-(checkedAt.get(b)||0))
@@ -26,9 +26,19 @@ if(!dates.length||dates.length>12||new Set(dates).size!==dates.length||!dates.ev
 }
 const ci=process.env.GITHUB_ACTIONS==="true"
 const manual=!ci||process.env.GITHUB_EVENT_NAME==="workflow_dispatch"||requested.length>0
+// A visitor's press on the public site. It spends only the shared manual
+// allowance, and never repeats dates whose fares are still recent.
+const press=process.env.REFRESH_SOURCE==="site"
+if(press){
+ const recent=board.log?.history.find(r=>r.date===dates[0])
+ if(!googleProvider||requested.length!==1||recent?.count>0&&began-recent.at<(recent.count===4?6:1)*3600000){
+  console.log("Nothing to search for this press")
+  process.exit(3)
+ }
+}
 const batches=[]
 for(let i=0;i<dates.length;i+=2)batches.push(dates.slice(i,i+2).sort())
-let browser,halt=false,remote=ci,evening
+let browser,halt=false,remote=ci,evening,balance
 // What became of each source, for the line a failed run ends with.
 const sources={service:ci?"empty":"none",direct:"none",backup:googleProvider?"none":"missing"}
 const attempts=[]
@@ -87,6 +97,9 @@ async function run(batch){
      remote=false
    }
  }
+ // The runner's own browser has never been served a results page. Do not
+ // keep a visitor waiting a minute for it.
+ if(press){halt=true;return}
  const result=await direct(batch)
  sources.direct=directState(result.rows)
  // A runner may reconnect while the independent browser is loading.
@@ -136,6 +149,7 @@ try{
      const outcome=await scanGoogle(needed,board.calendar,{provider:googleProvider,open,manual,log,
        skip:checked.filter(r=>r.quote),until})
      keep(outcome)
+     balance=outcome.balance
      sources.backup=outcome.refused?"refused":outcome.creditsUsed?"empty":"idle"
      log("Google Flights searches attempted",outcome.creditsUsed,"budget left",outcome.budgetLeft)
    }catch{sources.backup="failed";log("Comparison provider unavailable. Keeping independent results.")}
@@ -153,7 +167,7 @@ try{
  }
 }finally{await browser?.close().catch(()=>{})}
 const {rows,sales:current}=combined()
-const report=summarize(board,initial,dates,rows,began,Date.now(),evening)
+const report=summarize(board,initial,dates,rows,began,Date.now(),evening,balance)
 const changed=board.calendar.filter(x=>x.checked>=began)
 if(current.length)summary(publish(current))
 const count=report.results.reduce((n,x)=>n+Object.values(x.status).filter(v=>v==="verified").length,0)

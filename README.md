@@ -103,6 +103,14 @@
 
 如維護者有專供公開服務使用嘅額度，可以透過 GitHub Actions Repository Secrets 設定 `SERPAPI_API_KEY` 或 `SEARCHAPI_API_KEY`。只會補查缺價嘅日期同航司。唔好將使用者嘅私人 key 放入儲存庫、共享設定、日誌或聊天。可用 `GOOGLE_FLIGHTS_MAX_CALLS` 限制每輪後備查詢次數。供應商可改變額度、計費或條款，請喺供應商管理頁設定適合嘅上限。
 
+### 每月查價額度同手動查價
+
+Google Flights 查價由大家共用一個每月額度，點分寫喺 `quota.js`。自動更新每日三次，每次最多用 2 次額度，查一組日期最平嘅一間航司。預留足夠自動更新用到續期日之後，其餘全部留畀手動。手動每次查一組日期四間航司，最多用 5 次。
+
+首頁會顯示今個月仲剩幾多次。數字嚟自 SerpApi 帳戶，每次更新之後讀取，唔計額度。手動額度用完就要等續期。
+
+手動查價由網站伺服器啟動 GitHub Actions 入面同一個更新工作，SerpApi key 唔會離開 GitHub。伺服器要有環境變數 `HANEDA_GITHUB_TOKEN`，用只限呢個儲存庫、只有 Actions 讀寫權限嘅 fine-grained token，並以 Cloud Run secret 存放，唔好寫入程式碼。未設定時，網站照樣顯示額度，但手動查價會寫明暫未開通。同一組日期啱啱查過唔會重複用額度。每個訪客每日最多撳兩次，全站每日最多四次。次數由每個伺服器執行個體各自計，所以係大約上限，每月額度就由更新工作嚴格把關。
+
 ### 本地瀏覽器備援
 
 未設定後台 API key 時，在已安裝 Node.js 24.5+ 及 Chrome 或 Chromium 的電腦執行 `npm ci`、`npm test` 及 `npm run refresh` 會沿用原本的 Skyscanner + TeaFlight 流程。可透過 `CHROMIUM_PATH` 指定瀏覽器路徑。遇到驗證會停止，不會填寫旅客資料、留位或付款。
@@ -113,7 +121,7 @@
 
 ### 自動更新
 
-[查看 GitHub Actions 執行記錄](https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml) · 每日約香港時間 08:17 及 20:17 自動執行，並支援在 Actions 頁面手動觸發（可選填指定 `YYYY-MM-DD/YYYY-MM-DD` 日期組合）。每輪會以當日營運班表核對去回班號同時間，再發佈去 GitHub Pages。
+[查看 GitHub Actions 執行記錄](https://github.com/heymian-dotcom/haneda-flights/actions/workflows/prices.yml) · 每日約香港時間 08:17、12:17 及 20:17 自動執行，並支援在 Actions 頁面手動觸發（可選填指定 `YYYY-MM-DD/YYYY-MM-DD` 日期組合）。每輪會以當日營運班表核對去回班號同時間，再發佈去 GitHub Pages。
 
 除咗查價日期，亦會輪換抽查雙向羽田直航班表。首頁「羽田直航班表」會列出最近查到嘅班號、日期同當地時間。首次見到嘅班號會標記 14 日，首次見到嘅時間同正式首航日期可能唔同。未核實票價嘅班次只供參考。
 
