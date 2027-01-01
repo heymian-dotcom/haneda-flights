@@ -6,7 +6,8 @@ import {localDay,plus} from "./segments.ts"
 import {previous,publish,summary} from "./publish.mjs"
 import {plan,summarize,eveningHours,eveningPair} from "./maintenance.mjs"
 import {service,online} from "./service.mjs"
-import {missingDates,reconcile} from "./recovery.mjs"
+import {appendFileSync} from "node:fs"
+import {directState,explain,missingDates,reconcile} from "./recovery.mjs"
 import {setTimeout as wait} from "node:timers/promises"
 
 const began=Date.now(),until=began+24*60000
@@ -28,6 +29,8 @@ const manual=!ci||process.env.GITHUB_EVENT_NAME==="workflow_dispatch"||requested
 const batches=[]
 for(let i=0;i<dates.length;i+=2)batches.push(dates.slice(i,i+2).sort())
 let browser,halt=false,remote=ci,evening
+// What became of each source, for the line a failed run ends with.
+const sources={service:ci?"empty":"none",direct:"none",backup:googleProvider?"none":"missing"}
 const attempts=[]
 const log=(...values)=>console.log(...values,Math.round((Date.now()-began)/1000),"s")
 const open=async()=>browser??=await launch()
@@ -77,6 +80,7 @@ async function run(batch){
    }catch(e){
      const why=["deadline","offline","expired","busy","cooldown"].includes(e.message)?e.message:"unavailable"
      log("Background service",why)
+     sources.service=why
      if(why==="deadline"){halt=true;return}
      // A busy service may already be handling a visitor. Do not hold a
      // queue slot. The ordinary browser on the runner remains independent.
@@ -84,6 +88,7 @@ async function run(batch){
    }
  }
  const result=await direct(batch)
+ sources.direct=directState(result.rows)
  // A runner may reconnect while the independent browser is loading.
  // Rejoin once, and only for an empty search without any verification
  // prompt. Never retry a completed check that produced a receipt.
@@ -131,8 +136,9 @@ try{
      const outcome=await scanGoogle(needed,board.calendar,{provider:googleProvider,open,manual,log,
        skip:checked.filter(r=>r.quote),until})
      keep(outcome)
+     sources.backup=outcome.refused?"refused":outcome.creditsUsed?"empty":"idle"
      log("Google Flights searches attempted",outcome.creditsUsed,"budget left",outcome.budgetLeft)
-   }catch{log("Comparison provider unavailable. Keeping independent results.")}
+   }catch{sources.backup="failed";log("Comparison provider unavailable. Keeping independent results.")}
  }
  // A restricted search can never replace an unrestricted observation.
  if(remote&&!halt&&!requested.length&&combined().sales.length&&until-Date.now()>360000){
@@ -155,7 +161,9 @@ if(count!==current.length)throw Error("Verified fare count mismatch")
 log("Background verified",count,"of",4*dates.length,"timetables updated",changed.length)
 if(!current.length){
  console.warn("No new verified prices. Previous observation times are unchanged.")
- if(ci)console.log("::warning::No fresh fare receipts. See the public coverage summary.")
+ const reason=explain(sources)
+ if(ci)console.log("::warning::"+reason)
+ if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,"reason="+reason+"\n")
 }
 if(ci||current.length||changed.length)saveBoard(board)
 if(!current.length)process.exitCode=2

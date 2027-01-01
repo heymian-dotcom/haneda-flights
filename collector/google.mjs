@@ -281,5 +281,5 @@ export async function scanGoogle(dates,existing,options={}){
    if(!doneOps.has(op))rows.push({date:pair,op,phase:skipped(pair,op)?"skipped":unmatchedOps.has(op)?"unmatched":"notListed"})
   }
  }
- return {sales,calendar,rows,creditsUsed,budgetLeft:budget}
+ return {sales,calendar,rows,creditsUsed,budgetLeft:budget,refused:quotaExhausted}
 }

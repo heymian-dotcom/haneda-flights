@@ -41,3 +41,18 @@ export function reconcile(dates,attempts,calendar,began,now=Date.now()){
 export function missingDates(dates,rows){
  return dates.filter(date=>carriers.some(op=>!rows.some(r=>r.date===date&&r.op===op&&r.phase==="verified"&&r.quote)))
 }
+// One line for the failed run, naming every source that was tried. Only the
+// fixed words below can appear. Never pass on a supplier message, URL or key.
+const words={offline:"offline",expired:"interrupted",busy:"busy",cooldown:"busy",deadline:"out of time",
+ none:"not used",empty:"returned no fares",blocked:"asked for human verification",unloaded:"results page did not load",
+ missing:"no key set",refused:"key or quota refused",idle:"no quota or timetable to search with",failed:"did not answer"}
+const word=state=>Object.hasOwn(words,state)?words[state]:"unavailable"
+export function directState(rows){
+ if(!rows?.length)return "none"
+ if(rows.some(r=>r.phase==="challenge"))return "blocked"
+ return rows.every(r=>["unavailable","timeout","paused"].includes(r.phase))?"unloaded":"empty"
+}
+export function explain({service,direct,backup}){
+ return "No new fares. Live browser service: "+word(service)+". GitHub browser: "+word(direct)+
+   ". Backup fare API: "+word(backup)+"."
+}
