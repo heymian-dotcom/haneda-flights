@@ -46,7 +46,7 @@ window.haneda = {
       ],
       "price": 1915,
       "carryOn": "unknown",
-      "observedAt": 1798769146927,
+      "observedAt": 1798820652719,
       "source": "google",
       "checkedBags": "unknown"
     },
@@ -119,9 +119,9 @@ window.haneda = {
           "arr": "14:25"
         }
       ],
-      "price": 4465,
+      "price": 4464,
       "carryOn": "unknown",
-      "observedAt": 1798769154387,
+      "observedAt": 1798820654918,
       "source": "google",
       "checkedBags": "unknown"
     },
@@ -171,7 +171,7 @@ window.haneda = {
       ],
       "price": 5103,
       "carryOn": "unknown",
-      "observedAt": 1798769155386,
+      "observedAt": 1798820656026,
       "source": "google",
       "checkedBags": "unknown"
     },
@@ -221,7 +221,7 @@ window.haneda = {
       ],
       "price": 6887,
       "carryOn": "unknown",
-      "observedAt": 1798769157623,
+      "observedAt": 1798820657669,
       "source": "google",
       "checkedBags": "unknown"
     },
