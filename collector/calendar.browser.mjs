@@ -22,7 +22,7 @@ for(const mobile of [true,false])test("Calendar and time ranges on "+(mobile?"to
   const requests=[],errors=[]
   p.on("pageerror",e=>errors.push(e.message))
   const origin="http://localhost"
-  const assets=new Set(["index.html","redirect.js","style.css","favicon.svg","fuji.webp","app.js","tokyo.js","calendar.js","fares.js","schedule.js","live.js","fare-source.js","vault.js","personal-api.js","personal.js","planner.js","times.js","quota.js"])
+  const assets=new Set(["index.html","redirect.js","style.css","favicon.svg","mark.svg","icon.png","cover.png","app.js","tokyo.js","calendar.js","fares.js","schedule.js","live.js","fare-source.js","vault.js","personal-api.js","personal.js","planner.js","times.js","quota.js"])
   await p.route(/^https?:/,r=>{
     const url=new URL(r.request().url()),name=url.pathname.slice(1)
     if(url.origin===origin&&assets.has(name))return r.fulfill({path:fileURLToPath(new URL("../"+name,import.meta.url))})
@@ -34,7 +34,10 @@ for(const mobile of [true,false])test("Calendar and time ranges on "+(mobile?"to
   const press=locator=>mobile?locator.tap():locator.click()
   const read=()=>Promise.all(["#departDay","#returnDay"].map(s=>el(s).inputValue()))
   assert.ok(await el("#tripForm").isHidden())
+  // Recommendations lead the page, and the first price shows without scrolling.
   assert.ok(await el("#proposals").evaluate(n=>!!(n.compareDocumentPosition(document.getElementById("openTrip"))&Node.DOCUMENT_POSITION_FOLLOWING)))
+  const firstPrice=await el(".dealPrice").first().boundingBox()
+  assert.ok(firstPrice.y+firstPrice.height<(mobile?420:600))
   await press(el("#openTrip"))
   await el(".day").first().waitFor()
   for(let i=0;i<4&&!await el('.day:not(.adjacent)[data-day="'+a+'"]').count();i++){

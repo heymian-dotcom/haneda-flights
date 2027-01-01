@@ -3,7 +3,9 @@ globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,i
   const vault=globalThis.hanedaVault,sync=globalThis.hanedaSync,api=globalThis.hanedaPersonalAPI;
   const $=s=>dialog.querySelector(s),local=window.liveFares.local;
   let active=null,control=null,usage=null,revision=0,usingSaved=false;
-  const locked=()=>{try{return !!localStorage.getItem(vault.keySlot);}catch{return false;}};
+  // Every visitor to the public site shares one allowance. Only the desktop
+  // copy, which has no shared service behind it, takes a key of its own.
+  const locked=()=>{if(!local)return false;try{return !!localStorage.getItem(vault.keySlot);}catch{return false;}};
   function lock(){
     active=null;usage=null;usingSaved=false;control?.abort();revision++;
     statusChanged();
@@ -27,7 +29,8 @@ globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,i
     el.textContent=text;el.hidden=!text;el.classList.toggle("ok",ok);
   }
   function show(tab="history"){
-    const tabs=[["history","查價紀錄"],["api","私人 API"],["backup","加密備份"]];
+    const tabs=[["history","查價紀錄"],...(local?[["api","私人 API"]]:[]),["backup","加密備份"]];
+    if(tab==="api"&&!local)tab="history";
     const head='<div class="mineTabs" role="group" aria-label="我的羽田便">'+tabs.map(([id,label])=>
       '<button type="button" class="plain" data-tab="'+id+'" aria-pressed="'+(tab===id)+'">'+label+'</button>').join("")+'</div>';
     sheet("我的羽田便",head+'<div class="mineBody"><p id="personalMessage" role="status" hidden></p><div id="minePage"></div></div>',"mine");
@@ -40,7 +43,7 @@ globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,i
     const entries=vault.history();
     const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
     const summary=snapshot();
-    $("#minePage").innerHTML='<div class="mineOverview"><div><strong>呢部裝置</strong><p>已收藏 '+summary.favorites.length+' 班 · '+(summary.work.allowWFH?"每週 1 日 WFH":"不安排 WFH")+'</p></div><button class="plain" id="goKey">'+info()+' ›</button></div>'+
+    $("#minePage").innerHTML='<div class="mineOverview"><div><strong>呢部裝置</strong><p>已收藏 '+summary.favorites.length+' 班 · '+(summary.work.allowWFH?"每週 1 日 WFH":"不安排 WFH")+'</p></div>'+(local?'<button class="plain" id="goKey">'+info()+' ›</button>':"")+'</div>'+
       (entries.length?'<div class="mineHeading"><h3>最近查過</h3><button id="clearRecords" class="plain">清除紀錄</button></div><ol class="mineRows">'+entries.map((r,i)=>{
         const q=r.quote,when=r.date.split("/").map(md).join(" – ");
         const text=q?(q.source==="google"?"參考 ":"連稅 ")+"HK$"+cash(q.price)+" · "+q.legs.map(l=>l.number).join(" / "):"未有新價";
@@ -48,9 +51,9 @@ globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,i
         return '<li><div><b>'+when+'</b><p>'+text+'</p><small>'+stamp(q?.observedAt||r.at)+' 查'+tag+'</small></div>'+
           (globalThis.hanedaTimes.eligible(r.date,today)?'<button class="secondary" data-repeat="'+i+'" aria-label="再查 '+when+'">再查</button>':'<small>已過期</small>')+'</li>';
       }).join("")+'</ol><p class="mineFine">最多保留 24 組最近手動查過嘅日期。上面係當時最低報價，按「再查」會重新核價。</p>':
-      '<div class="mineEmpty"><h3>仲未有查價紀錄</h3><p>撳「即時查四間」後，日期、班號同當時嘅最低報價會留喺呢度。</p></div>')+
+      '<div class="mineEmpty"><h3>仲未有查價紀錄</h3><p>撳「查最新價」後，日期、班號同當時嘅最低報價會留喺呢度。</p></div>')+
       '<p class="mineFine">紀錄、收藏同返工設定留喺呢部裝置。你可以自行加密備份。</p>';
-    $("#goKey").onclick=()=>show("api");
+    if(local)$("#goKey").onclick=()=>show("api");
     for(const btn of dialog.querySelectorAll("[data-repeat]"))btn.onclick=()=>{
       if(isBusy()){status("有查價進行中，請等今輪完成。");return;}
       dialog.close();repeat(entries[Number(btn.dataset.repeat)]);
@@ -180,12 +183,12 @@ globalThis.createHanedaProfile=({dialog,sheet,feedback,snapshot,restore,repeat,i
           const data=vault.profile(await vault.unseal(raw,pass));
           if(!valid())return;
           if(isBusy())throw Error("busy");
-          if(!confirm("還原 "+data.favorites.length+" 個收藏同 "+data.history.length+" 組查價紀錄，並取代本機設定？"+(data.api?"備份內嘅 key 只會喺今次開啟期間使用。":"")))throw Error("cancelled");
+          if(!confirm("還原 "+data.favorites.length+" 個收藏同 "+data.history.length+" 組查價紀錄，並取代本機設定？"+(data.api&&local?"備份內嘅 key 只會喺今次開啟期間使用。":"")))throw Error("cancelled");
           // Imported settings are typed and validated before any state changes.
           restore(data);
-          const desktopOnly=data.api?.provider==="serpapi"&&!local;
+          const desktopOnly=!!data.api&&!local;
           if(data.api){lock();if(!desktopOnly)active=data.api;statusChanged();}
-          show("history");status(desktopOnly?"已還原紀錄，SerpApi key 只可喺本機版使用。":"已還原備份。",true);
+          show("history");status(desktopOnly?"已還原紀錄。私人 key 只可喺本機版使用。":"已還原備份。",true);
         }
         if(valid())$("#backupPass").value="";
       }catch(e){

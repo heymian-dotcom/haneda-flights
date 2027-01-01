@@ -13,9 +13,9 @@ import {previous} from "./publish.mjs"
 import {accountQuota} from "./google.mjs"
 import "../times.js"
 
-const files=new Set(["index.html","redirect.js","style.css","favicon.svg","fuji.webp","app.js","tokyo.js","calendar.js",
+const files=new Set(["index.html","redirect.js","style.css","favicon.svg","mark.svg","icon.png","cover.png","app.js","tokyo.js","calendar.js",
   "fares.js","schedule.js","live.js","planner.js","times.js","quota.js","vault.js","personal.js","fare-source.js","personal-api.js"])
-const types={html:"text/html",js:"text/javascript",css:"text/css",svg:"image/svg+xml",webp:"image/webp"}
+const types={html:"text/html",js:"text/javascript",css:"text/css",svg:"image/svg+xml",png:"image/png"}
 const expired=900000,age=86400000
 const allowedQuery=x=>x&&typeof x==="object"&&Object.keys(x).every(k=>["dates","time"].includes(k))&&
   validPairs(x.dates)&&globalThis.hanedaTimes.validSearch(x.time,x.dates)

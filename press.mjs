@@ -7,8 +7,9 @@ import "./quota.js";
 const REPO = "heymian-dotcom/haneda-flights";
 const WORKFLOW = `https://api.github.com/repos/${REPO}/actions/workflows/prices.yml`;
 const DAY = 86400000;
-const PER_VISITOR = 2;
-const PER_DAY = 4;
+// The shared allowance is the limit for everyone. This only stops one
+// connection from looping.
+const PER_VISITOR = 12;
 const active = new Set(["queued", "in_progress", "waiting", "requested", "pending"]);
 const reply = (code, body) => ({code, body});
 
@@ -72,7 +73,7 @@ export function createPress({
     const last = log?.history?.find(r => r.date === date);
     if (last?.count > 0 && now - last.at < (last.count === 4 ? 6 : 1) * 3600000) return reply(409, {error: "recent"});
     while (presses.length && now - presses[0].at >= DAY) presses.shift();
-    if (presses.length >= PER_DAY || presses.filter(p => p.visitor === visitor).length >= PER_VISITOR) {
+    if (presses.filter(p => p.visitor === visitor).length >= PER_VISITOR) {
       return reply(429, {error: "limit"});
     }
     if (starting) return reply(409, {error: "busy"});

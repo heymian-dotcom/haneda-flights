@@ -56,8 +56,9 @@ test("Dates, recent fares, the allowance and repeated presses are refused before
  assert.equal((await make(seen(7,4)).start(date,"a")).code,202)
  const press=make({quota:quota(240),history:[]})
  const codes=[]
- for(const who of ["a","a","a","b","c","d"])codes.push((await press.start(date,who)).code)
- assert.deepEqual(codes,[202,202,429,202,202,429])
+ for(const who of [..."a".repeat(13),"b","c","d"])codes.push((await press.start(date,who)).code)
+ // Everyone can press while the allowance lasts. Only a looping connection stops.
+ assert.deepEqual(codes,[...Array(12).fill(202),429,202,202,202])
 })
 test("Without a token the press is closed, and a GitHub failure reveals nothing",async()=>{
  const hub=github()

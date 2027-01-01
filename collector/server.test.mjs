@@ -36,16 +36,16 @@ test("Cloud Run server serves allowlisted assets with canonical haneda.cloud.run
   assert.ok(home.headers["content-security-policy"].includes("frame-ancestors 'none'"));
   assert.ok(home.headers["strict-transport-security"].includes("max-age="));
   assert.ok(home.text.includes('rel="canonical" href="https://haneda.cloud.run/"'));
-  assert.ok(home.text.includes('property="og:image" content="https://haneda.cloud.run/fuji.webp"'));
+  assert.ok(home.text.includes('property="og:image" content="https://haneda.cloud.run/cover.png"'));
   assert.ok(home.text.includes('<script src="./redirect.js?v=25"></script>'));
-  assert.ok(!home.text.includes("heymian-dotcom.github.io/haneda-flights/fuji.webp"));
+  assert.ok(!home.text.includes("heymian-dotcom.github.io/haneda-flights/cover.png"));
 
   const redirectAsset = await fetch(app.origin + "/redirect.js?v=25");
   assert.equal(redirectAsset.status, 200);
   assert.equal(redirectAsset.headers.get("content-type"), "text/javascript; charset=utf-8");
   assert.ok((await redirectAsset.text()).includes("https://haneda.cloud.run"));
 
-  const headCss = await fetch(app.origin + "/style.css?v=26", {method: "HEAD"});
+  const headCss = await fetch(app.origin + "/style.css?v=28", {method: "HEAD"});
   assert.equal(headCss.status, 200);
   assert.equal(headCss.headers.get("content-type"), "text/css; charset=utf-8");
   assert.equal(await headCss.text(), "");
