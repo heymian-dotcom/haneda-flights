@@ -80,6 +80,13 @@ main{padding-bottom:72px}
 .tripCode{flex:none}
 .tripCode,.dash{color:var(--soft)}
 .stayProof{margin:0 0 .75rem;font-size:.875rem;color:var(--soft)}
+.legDate{display:none}
+.wk{font-weight:500}
+.isRed,.redDay{color:var(--red)}
+.dealRed{display:flex;gap:.75rem;margin-bottom:.75rem}
+.redLabel{flex:none;color:var(--soft)}
+.redDay{display:block}
+.redDay span{display:inline-block}
 .dealLeave{margin-top:auto;font-weight:600}
 .dealGo{display:none}
 @media(hover:hover){.deal:hover{background:#efeff2}}
@@ -91,6 +98,7 @@ main{padding-bottom:72px}
 .deal:first-child .dealDates{margin-top:1.1rem;font-size:1.375rem}
 .deal:first-child .dealAir{font-size:1.125rem}
 .deal:first-child .dealTrip{margin:1rem 0;font-size:1.125rem}
+.deal:first-child .dealRed{justify-content:center;margin:0 0 .35rem;font-size:1.125rem}
 .deal:first-child .dealLeave{margin-top:0;font-size:1.125rem}
 .deal:first-child .dealGo{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:1.4rem;padding:0 2rem;border-radius:24px;background:var(--ink);color:#fff;font-weight:600}
 
@@ -432,15 +440,21 @@ body:has(dialog[open]){overflow:hidden}
  .deal:first-child .dealTag{font-size:1.0625rem}
  .deal:first-child .dealPrice{font-size:clamp(3.5rem,19.5vw,5.25rem)}
  .deal:first-child .dealDates{margin-top:.9rem;font-size:1.25rem}
- .deal:first-child :is(.dealAir,.dealTrip,.dealLeave){font-size:1.0625rem}
+ .deal:first-child :is(.dealAir,.dealTrip,.dealRed,.dealLeave){font-size:1.0625rem}
  .deal:first-child .dealTrip{margin:.7rem 0}
  .deal:first-child .dealGo{min-height:46px;margin-top:1.1rem}
  .deal:not(:first-child) .dealPrice{font-size:1.75rem}
  .deal:not(:first-child) .asOf{font-size:.75rem}
  .deal:not(:first-child) .dealDates{margin-top:.5rem}
  .deal:not(:first-child) .dealTrip{margin:.5rem 0}
- .deal:not(:first-child) .tripLeg{gap:.5rem}
- .deal:not(:first-child) :is(.dealDates,.dealAir,.dealTrip,.dealLeave){font-size:.9375rem}
+ .deal:not(:first-child) .dealDates{display:none}
+ .deal:not(:first-child) .dealTrip{gap:.35rem}
+ .deal:not(:first-child) .tripLeg{display:grid;grid-template-columns:auto 1fr;gap:0 .5rem}
+ .deal:not(:first-child) .legDate{display:block;font-weight:600}
+ .deal:not(:first-child) .tripTime{grid-column:2}
+ .deal:not(:first-child) .dealRed{display:block;margin-bottom:.5rem}
+ .deal:not(:first-child) .dealAir{margin-top:.5rem}
+ .deal:not(:first-child) :is(.dealAir,.dealTrip,.dealRed,.dealLeave){font-size:.9375rem}
  #search{padding-top:24px}
  #browse{padding-top:48px}
  .toolbar{margin-bottom:12px}
@@ -489,7 +503,7 @@ body:has(dialog[open]){overflow:hidden}
  .ticket{padding-inline:16px}
  .deal{padding-inline:12px}
  .deal:not(:first-child) .tripLeg{gap:.3rem}
- .deal:not(:first-child) :is(.dealDates,.dealAir,.dealTrip,.dealLeave){font-size:.8125rem}
+ .deal:not(:first-child) :is(.dealAir,.dealTrip,.dealRed,.dealLeave){font-size:.8125rem}
  .hop{grid-template-columns:5.3rem auto 1fr;gap:0 .4rem;font-size:.9375rem}
  .hop small{font-size:.75rem}
  .leg{gap:0 8px}

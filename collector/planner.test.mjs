@@ -44,3 +44,16 @@ test("No in-flight work without full internet, never use intermediate days",()=>
  assert.equal(p.withoutWifi,p.leave+1)
  assert.ok(p.rows.slice(1,-1).every(r=>r.kind!=="wfh"&&r.kind!=="wifi"))
 })
+test("Red days are named, grouped and cover every published holiday",()=>{
+ const {redDays,holiday,isRed}=window.workPlanner
+ for(const d of Object.keys(holidays).filter(d=>d>="2027"))assert.notEqual(holiday(d),"公眾假期",d)
+ assert.deepEqual(redDays("2027-03-24","2027-04-05"),{named:[
+  {from:"2027-03-26",to:"2027-03-29",name:"復活節"},{from:"2027-04-04",to:"2027-04-05",name:"清明節"}],sundays:[]})
+ assert.deepEqual(redDays("2027-02-05","2027-02-14"),{named:[{from:"2027-02-06",to:"2027-02-09",name:"農曆新年"}],sundays:["2027-02-14"]})
+ // A break cut by the trip still carries its name.
+ assert.deepEqual(redDays("2027-03-29","2027-03-30").named,[{from:"2027-03-29",to:"2027-03-29",name:"復活節"}])
+ assert.deepEqual(redDays("2027-03-28","2027-03-28"),{named:[],sundays:["2027-03-28"]})
+ assert.deepEqual(redDays("2027-03-01","2027-03-05"),{named:[],sundays:[]})
+ assert.equal(isRed("2027-03-07"),true)
+ assert.equal(isRed("2027-03-06"),false)
+})

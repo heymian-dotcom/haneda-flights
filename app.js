@@ -115,6 +115,16 @@
   }
   mergePrices(live.stored());
   const pair=q=>q.legs.map(l=>l.date).join("/");
+  const weekTag=d=>'<span class="wk'+(P.isRed(d)?" isRed":"")+'">('+week(d)+')</span>';
+  // "2月28日、3月7日 (日)". A shared month is written once.
+  const dayList=ds=>ds.map((d,i)=>i&&d.slice(0,7)===ds[i-1].slice(0,7)?Number(d.slice(8))+"日":md(d)).join("、");
+  const redLine=q=>{
+    const {named,sundays}=P.redDays(q.legs[0].date,q.legs[1].arrive);
+    const until=r=>r.from===r.to?" ("+week(r.from)+")":"至"+(r.from.slice(0,7)===r.to.slice(0,7)?Number(r.to.slice(8))+"日":md(r.to));
+    const items=[...named.map(r=>"<span>"+md(r.from)+until(r)+"</span> <span>"+r.name+"</span>"),
+      ...sundays.length?["<span>"+dayList(sundays)+" (日)</span>"]:[]];
+    return items.length?'<span class="dealRed"><span class="redLabel">紅日</span><span class="redList">'+items.map(t=>'<span class="redDay">'+t+'</span>').join("")+'</span></span>':"";
+  };
   const labelDates=s=>s.split("/").map(md).join(" – ");
   let dateKeys,timetable;
   function rebuildDates(){
@@ -217,7 +227,7 @@
   }
   function ticket(q,tag){
     const on=saved.has(q.id),picked=selected.has(q.id),p=q.p;
-    const line=l=>`<div class="hop"><span><b>${md(l.date)}</b> ${week(l.date)}</span><span>${l.dep} – ${l.arr}${l.date!==l.arrive?"<sup>+1</sup>":""}</span><small>${l.number}</small></div>`;
+    const line=l=>`<div class="hop"><span><b>${md(l.date)}</b> <span class="wk${P.isRed(l.date)?" isRed":""}">${week(l.date)}</span></span><span>${l.dep} – ${l.arr}${l.date!==l.arrive?"<sup>+1</sup>":""}</span><small>${l.number}</small></div>`;
     return `<article class="ticket${fresh(q)?"":" past"}${picked?" picked":""}" data-id="${q.id}" aria-label="${names(q)} ${numbers(q)} ${priceText(q)}">
       <div class="airInfo"><h3 class="airName">${names(q)}</h3>${tag?'<span class="badge">'+tag+'</span>':""}</div>
       <div class="hops">${q.legs.map(line).join("")}</div>
@@ -346,15 +356,16 @@
     const [a,b]=q.legs,p=q.p;
     const when=old||busy&&!liveKey(q)?"上次 "+timeOf(q.observedAt):q.source==="google"?"參考 "+timeOf(q.observedAt):flightStamp(q);
     if(q.source==="google"&&tag==="已核價")tag="最新價";
-    const line=(l,i)=>'<span class="tripLeg"><span class="tripCode">'+(i?"回":"去")+'</span><span class="tripTime">'+l.dep+'<span class="dash"> – </span>'+l.arr+(l.date!==l.arrive?'<sup>+1</sup>':"")+"</span></span>";
-    return `<button class="deal${old?" earlier":""}" data-flight="${q.id}" aria-label="${tag}，${names(q)}，${md(a.date)}至${md(b.date)}，${numbers(q)}，${checkout(q)?"連稅":"比價網參考"} ${priceText(q)}，請假 ${p.leave} 日，${when}，睇詳情">
+    const line=(l,i)=>'<span class="tripLeg"><span class="tripCode">'+(i?"回":"去")+'</span><span class="legDate">'+md(l.date)+" "+weekTag(l.date)+'</span><span class="tripTime">'+l.dep+'<span class="dash"> – </span>'+l.arr+(l.date!==l.arrive?'<sup>+1</sup>':"")+"</span></span>";
+    return `<button class="deal${old?" earlier":""}" data-flight="${q.id}" aria-label="${tag}，${names(q)}，${md(a.date)}星期${week(a.date)}至${md(b.date)}星期${week(b.date)}，${numbers(q)}，${checkout(q)?"連稅":"比價網參考"} ${priceText(q)}，請假 ${p.leave} 日，${when}，睇詳情">
       <span class="dealTag">${tag}</span>
       <span class="dealPrice"><small>HK$</small>${cash(q.price)}</span>
       <span class="asOf">${old||busy&&!liveKey(q)||q.source==="google"?mark(q):when}</span>
-      <span class="dealDates">${md(a.date)} – ${md(b.date)}</span>
+      <span class="dealDates">${md(a.date)} ${weekTag(a.date)} – ${md(b.date)} ${weekTag(b.date)}</span>
       <span class="dealAir">${names(q)}</span>
       <span class="dealTrip">${line(a,0)}${line(b,1)}</span>
       ${trip?.visit?'<span class="stayProof">羽田 · '+short(a.arrive)+' '+a.arr+' 到　'+short(b.date)+' '+b.dep+' 走</span>':""}
+      ${redLine(q)}
       <span class="dealLeave">請 ${p.leave} 日假</span>
       <span class="dealGo" aria-hidden="true">睇詳情</span>
     </button>`;

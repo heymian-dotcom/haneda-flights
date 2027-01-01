@@ -45,7 +45,7 @@ test("Cloud Run server serves allowlisted assets with canonical haneda.cloud.run
   assert.equal(redirectAsset.headers.get("content-type"), "text/javascript; charset=utf-8");
   assert.ok((await redirectAsset.text()).includes("https://haneda.cloud.run"));
 
-  const headCss = await fetch(app.origin + "/style.css?v=28", {method: "HEAD"});
+  const headCss = await fetch(app.origin + "/style.css?v=30", {method: "HEAD"});
   assert.equal(headCss.status, 200);
   assert.equal(headCss.headers.get("content-type"), "text/css; charset=utf-8");
   assert.equal(await headCss.text(), "");

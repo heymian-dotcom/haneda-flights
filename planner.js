@@ -12,6 +12,37 @@ window.workPlanner = (() => {
   const initial={start:"09:30",finish:"18:00",commute:75,airport:120,returnBuffer:120,
     allowWFH:true,wifi:true,busyWeeks:[]};
   const kinds={holiday:"公假",weekend:"週末",office:"返公司",wfh:"WFH",wifi:"機上 WFH",leave:"年假"};
+  // Short names for the card. Dates follow collector/holidays.ts, and a
+  // test fails when a published holiday has no name here.
+  const holidayNames={
+    "2027-01-01":"元旦","2027-02-06":"年初一","2027-02-08":"年初三","2027-02-09":"年初四",
+    "2027-03-26":"耶穌受難節","2027-03-27":"受難節翌日","2027-03-29":"復活節星期一","2027-04-05":"清明節",
+    "2027-05-01":"勞動節","2027-05-13":"佛誕","2027-06-09":"端午節","2027-07-01":"回歸紀念日",
+    "2027-09-16":"中秋節翌日","2027-10-01":"國慶日","2027-10-08":"重陽節","2027-12-25":"聖誕節","2027-12-27":"聖誕節補假"
+  };
+  const holiday=d=>window.haneda.holidays.includes(d)?holidayNames[d]||"公眾假期":"";
+  const isRed=d=>weekday(d)===0||!!holiday(d);
+  // Every Hong Kong red day from departure to arrival home. Holidays and
+  // Sundays in a row form one break under the festival's name. Sundays on
+  // their own share the last entry.
+  const festival={"02":"農曆新年","03":"復活節","12":"聖誕節"};
+  function redDays(from,to){
+    const runs=[],sundays=[];
+    for(let d=from;d<=to;d=add(d,1)){
+      if(!isRed(d))continue;
+      const last=runs.at(-1);
+      if(last&&add(last.to,1)===d)last.to=d;
+      else runs.push({from:d,to:d});
+    }
+    const named=[];
+    for(const r of runs){
+      const dates=[];
+      for(let d=r.from;d<=r.to;d=add(d,1))if(holiday(d))dates.push(d);
+      if(!dates.length)sundays.push(r.from);
+      else named.push({...r,name:festival[dates[0].slice(5,7)]||holiday(dates[0])});
+    }
+    return {named,sundays};
+  }
   const red=l=>l.arrive!==l.date||minute(l.dep)<360;
   const rules=r=>({ready:minute(r.finish)+r.commute+r.airport,cutoff:minute(r.start)-r.returnBuffer});
   function allocate(q,r){
@@ -20,8 +51,8 @@ window.workPlanner = (() => {
     const rows=Array.from({length:days},(_,i)=>{
       const date=add(a.date,i);
       const isHoliday=window.haneda.holidays.includes(date);
-      if(weekday(date)%6===0)return {date,kind:"weekend",reason:isHoliday?"公假適逢週末":"星期六、日"};
-      if(isHoliday)return {date,kind:"holiday",reason:"香港公眾假期"};
+      if(weekday(date)%6===0)return {date,kind:"weekend",reason:isHoliday?"紅日，"+holiday(date):"星期六、日"};
+      if(isHoliday)return {date,kind:"holiday",reason:"紅日，"+holiday(date)};
       return {date,kind:"leave",reason:"一般工作日"};
     });
     const first=rows[0],last=rows.at(-1);
@@ -67,5 +98,5 @@ window.workPlanner = (() => {
     const backup=p.wifiDays?allocate(q,{...r,wifi:false}):p;
     return {...p,withoutWifi:backup.leave,withoutWifiDates:backup.remote.map(x=>x.date)};
   }
-  return {add,monday,minute,clock,initial,rules,kinds,red,plan};
+  return {add,monday,minute,clock,initial,rules,kinds,red,holiday,isRed,redDays,plan};
 })();
