@@ -162,7 +162,7 @@ for(const mobile of [true,false])test("Calendar and time ranges on "+(mobile?"to
   assert.ok(improved.dates.includes(promoted))
   assert.equal(improved.dates.length,2)
   assert.deepEqual(improved.time,body.time)
-  assert.match(await el("#runText").innerText(),/未能核實新價/)
+  assert.match(await el("#runText").innerText(),/手動查價暫未開通/)
   await press(el("#openTrip"))
   await press(el("#visitHours summary"))
   await press(el("#allDay"))

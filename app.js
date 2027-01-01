@@ -272,6 +272,22 @@
     const length=Math.max(filters.minDays,Math.min(filters.maxDays||10,10))-1;
     return [28,56].map(n=>P.add(day,n)+"/"+P.add(day,n+length));
   };
+  // One press checks one date pair. Unless a person chose the dates, take
+  // the cheapest pair, then the one needing least leave, that the shared
+  // job would accept. Nobody is told "just checked" while others wait.
+  function pressDate(){
+    const dates=eligibleDates();
+    if(trip||filters.date||filters.out&&filters.back)return dates[0];
+    const log=data.log?.history||[];
+    const due=d=>{
+      const last=log.find(r=>r.date===d);
+      return !(last?.count>0&&Date.now()-last.at<(last.count===4?6:1)*3600000);
+    };
+    const relax={...filters,source:"any",max:0};
+    const more=all.filter(q=>matches(q,relax))
+      .sort((a,b)=>(a.price??Infinity)-(b.price??Infinity)||a.p.leave-b.p.leave||Math.abs(a.days-10)-Math.abs(b.days-10)).map(pair);
+    return [...new Set([...dates,...more])].find(d=>due(d)&&clockRanges.eligible(d,todayHK()))||dates[0];
+  }
   const phaseText=(row)=>live.phases[row.phase]||"未核實";
   function reasons(q){
     const f=filters,p=q.p,bad=[];
@@ -435,7 +451,7 @@
       if(cheaper)cards.splice(1,cards.length===3?1:0,{q:cheaper,tag:"上次更平"});
     }
     const past=!!failure&&!busy&&!active.length||!current.length&&(busy||!recent.length||liveView);
-    const title=onlySaved?"收藏航班":filters.op?(opName(filters.op)+"精選"):past?"上次核實嘅選擇":"低價推介";
+    const title=onlySaved?"收藏航班":filters.op?(opName(filters.op)+"精選"):"低價推介";
     $("#pickTitle").textContent=trip?.visit?"東京行程推介":trip?"自訂行程":cards.length?title:"精選來回";
     $("#pickIntro").textContent="";
     let html=cards.map(({q,tag})=>proposal(q,tag==="已核價"&&past?"上次報價":tag,cards[0].q,past||tag==="上次更平")).join("");
@@ -495,9 +511,9 @@
     $("#runText").textContent=label;
     const fb=$("#runFallback");
     if(fb){
-      const fallbackDates=!busy&&failure?(queries.length?queries:dates).filter(live.pairOK):[];
+      const fallbackDates=!busy&&failure?(queries.length?queries:dates).filter(live.pairOK).slice(0,1):[];
       fb.hidden=!fallbackDates.length;
-      fb.innerHTML=fallbackDates.map(d=>'<a href="'+googleDates(d)+'" target="_blank" rel="noopener noreferrer">直接去 Google Flights 查 '+d.split("/").map(short).join("–")+'</a>').join("");
+      fb.innerHTML=fallbackDates.map(d=>'<a href="'+googleDates(d)+'" target="_blank" rel="noopener noreferrer">去 Google Flights 睇 '+d.split("/").map(short).join("–")+'</a>').join("");
     }
     const steps={waiting:0,retry:0.1,search:0.18,airline:0.34,flights:0.5,checkout:0.72,schedule:0.9};
     const progress=complete+rows.reduce((n,r)=>n+(steps[r.phase]||0),0);
@@ -670,13 +686,20 @@
           if(obsolete()||e.message==="cancelled")throw Error("cancelled");
           live.remember(null);
           publicFailure=failText(e);
+          // The press may have opened since this page was loaded.
+          if(manual&&!personal&&!pressReady&&!live.local){
+            pressReady=await live.pressOpen();
+            if(obsolete())throw Error("cancelled");
+            if(pressReady)quotaInfo();
+            else if(!["busy","cooldown"].includes(e.message))publicFailure="手動查價暫未開通，今次冇用到額度。下面係最近自動查到嘅價。";
+          }
           // The live browser is away. A person's own press, and only that,
           // may use the shared allowance for one date pair.
           if(manual&&!personal&&time&&pressReady)publicFailure="共用額度只可以查全日航班。清除指定時段之後再撳一次。";
           if(manual&&!personal&&!time&&pressReady&&manualLeft()<hanedaQuota.AUTO&&data.log?.quota)publicFailure=failText(Error("quota"));
           if(manual&&!personal&&!time&&pressReady&&manualLeft()>=hanedaQuota.AUTO&&!["busy","cooldown"].includes(e.message)){
-            const chosen=eligibleDates()[0];
-            pressing=chosen;statusPanel();
+            const chosen=pressDate();
+            queries=[chosen];pressing=chosen;statusPanel();
             try{
               await live.press(chosen,{obsolete});
               if(obsolete())throw Error("cancelled");
@@ -741,7 +764,7 @@
         if(trip?.visit){trip.matching=false;saveVisit(null);}
         if(pressed||!hasLivePrice())liveView=false;
         render();
-        if(pressed)feedback("已更新 Google Flights 參考價");
+        if(pressed)feedback("已更新 "+queries[0].split("/").map(short).join(" – ")+" 嘅參考價");
       }
     }
   }
