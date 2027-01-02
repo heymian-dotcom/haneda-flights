@@ -203,6 +203,31 @@ window.haneda = {
     {
       "legs": [
         {
+          "op": "NH",
+          "number": "NH814",
+          "date": "2027-01-04",
+          "arrive": "2027-01-04",
+          "dep": "00:15",
+          "arr": "05:00"
+        },
+        {
+          "op": "NH",
+          "number": "NH813",
+          "date": "2027-01-08",
+          "arrive": "2027-01-08",
+          "dep": "01:45",
+          "arr": "05:45"
+        }
+      ],
+      "price": 5553,
+      "carryOn": "unknown",
+      "observedAt": 1798852156705,
+      "source": "google",
+      "checkedBags": "unknown"
+    },
+    {
+      "legs": [
+        {
           "op": "JL",
           "number": "JL26",
           "date": "2027-03-03",
