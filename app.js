@@ -115,15 +115,11 @@
   }
   mergePrices(live.stored());
   const pair=q=>q.legs.map(l=>l.date).join("/");
-  const weekTag=d=>'<span class="wk'+(P.isRed(d)?" isRed":"")+'">('+week(d)+')</span>';
-  // "2月28日、3月7日 (日)". A shared month is written once.
-  const dayList=ds=>ds.map((d,i)=>i&&d.slice(0,7)===ds[i-1].slice(0,7)?Number(d.slice(8))+"日":md(d)).join("、");
+  const weekTag=d=>'<span class="wk'+(P.weekdayHoliday(d)?" isRed":"")+'">('+week(d)+')</span>';
   const redLine=q=>{
-    const {named,sundays}=P.redDays(q.legs[0].date,q.legs[1].arrive);
-    const until=r=>r.from===r.to?" ("+week(r.from)+")":"至"+(r.from.slice(0,7)===r.to.slice(0,7)?Number(r.to.slice(8))+"日":md(r.to));
-    const items=[...named.map(r=>"<span>"+md(r.from)+until(r)+"</span> <span>"+r.name+"</span>"),
-      ...sundays.length?["<span>"+dayList(sundays)+" (日)</span>"]:[]];
-    return items.length?'<span class="dealRed"><span class="redLabel">紅日</span><span class="redList">'+items.map(t=>'<span class="redDay">'+t+'</span>').join("")+'</span></span>':"";
+    const list=P.holidaysBetween(q.legs[0].date,q.legs[1].arrive);
+    return list.length?'<span class="dealRed"><span class="redLabel">公眾假期</span><span class="redList">'+
+      list.map(h=>'<span class="redDay"><span>'+md(h.date)+" ("+week(h.date)+')</span> <span>'+h.name+'</span></span>').join("")+'</span></span>':"";
   };
   const labelDates=s=>s.split("/").map(md).join(" – ");
   let dateKeys,timetable;
@@ -227,7 +223,7 @@
   }
   function ticket(q,tag){
     const on=saved.has(q.id),picked=selected.has(q.id),p=q.p;
-    const line=l=>`<div class="hop"><span><b>${md(l.date)}</b> <span class="wk${P.isRed(l.date)?" isRed":""}">${week(l.date)}</span></span><span>${l.dep} – ${l.arr}${l.date!==l.arrive?"<sup>+1</sup>":""}</span><small>${l.number}</small></div>`;
+    const line=l=>`<div class="hop"><span><b>${md(l.date)}</b> <span class="wk${P.weekdayHoliday(l.date)?" isRed":""}">${week(l.date)}</span></span><span>${l.dep} – ${l.arr}${l.date!==l.arrive?"<sup>+1</sup>":""}</span><small>${l.number}</small></div>`;
     return `<article class="ticket${fresh(q)?"":" past"}${picked?" picked":""}" data-id="${q.id}" aria-label="${names(q)} ${numbers(q)} ${priceText(q)}">
       <div class="airInfo"><h3 class="airName">${names(q)}</h3>${tag?'<span class="badge">'+tag+'</span>':""}</div>
       <div class="hops">${q.legs.map(line).join("")}</div>

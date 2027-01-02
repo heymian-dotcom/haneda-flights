@@ -40,7 +40,9 @@ for(const mobile of [true,false])test("Calendar and time ranges on "+(mobile?"to
   assert.ok(firstPrice.y+firstPrice.height<(mobile?420:600))
   await press(el("#openTrip"))
   await el(".day").first().waitFor()
-  for(let i=0;i<4&&!await el('.day:not(.adjacent)[data-day="'+a+'"]').count();i++){
+  // Both ends must be on screen. Which months open first follows the fares.
+  const shown=async()=>await el('.day:not(.adjacent)[data-day="'+a+'"]').count()&&await day(b).count()
+  for(let i=0;i<4&&!await shown();i++){
     const first=await el(".day:not(.adjacent)").first().getAttribute("data-day")
     await press(el(first>a?"#prevMonth":"#nextMonth"))
   }
