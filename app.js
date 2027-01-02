@@ -202,7 +202,10 @@
   }
   const score=q=>sort==="work"?q.p.leave:sort==="days"?Math.abs(q.days-10):q.price??Infinity;
   const order=(a,b)=>score(a)-score(b)||(a.price??Infinity)-(b.price??Infinity)||a.p.leave-b.p.leave||a.legs[0].date.localeCompare(b.legs[0].date)||a.id.localeCompare(b.id);
-  const quality=q=>q.type==="seller"?(fresh(q)?0:1):q.type==="market"?2:3;
+  // During a live search the newest answers lead. Otherwise the list and
+  // the airline tabs rank the same 24 hours as the recommendation.
+  const leads=q=>liveView?fresh(q):recommended(q);
+  const quality=q=>q.type==="seller"?(leads(q)?0:1):q.type==="market"?2:3;
   const redText=p=>p.outRed&&p.inRed?"來回紅眼":p.inRed?"回程紅眼":p.outRed?"去程紅眼":"非紅眼";
   const homeText=p=>({office:"落機返工",weekend:"週末抵港",holiday:"公假抵港",wfh:"到港 WFH",wifi:"機上 WFH",leave:"抵港要請假"})[p.returnKind];
   const priceLabel=q=>q.type==="table"?"班表參考":(fresh(q)?"":"上次")+(checkout(q)?"來回連稅":"比價網參考");
@@ -315,7 +318,7 @@
     $("#airlines").innerHTML=["",...ops].map(op=>{
       const rows=currentRows().filter(r=>!op||r.op===op);
       const candidates=group.filter(q=>q.price&&q.type==="seller"&&(!op||q.op===op));
-      const offers=candidates.filter(q=>matches(q,{...filters,op})).sort((a,b)=>Number(fresh(b))-Number(fresh(a))||a.price-b.price);
+      const offers=candidates.filter(q=>matches(q,{...filters,op})).sort((a,b)=>Number(leads(b))-Number(leads(a))||a.price-b.price);
       const best=offers.find(q=>!q.previousFlight)||offers[0];
       const pending=rows.find(r=>live.ongoing.includes(r.phase)&&r.phase!=="waiting")||rows.find(r=>r.phase==="waiting");
       let text;
@@ -448,7 +451,9 @@
     const waitingFor=sameDates.length?sameDates:eligible;
     const checked=waitingFor.filter(fresh);
     const pool=current.length?current:checked.length?checked:waitingFor;
-    const chosen=pool.some(checkout)?pool.filter(checkout):pool;
+    // "最低價" means the lowest of everything found in 24 hours. Only a live
+    // search keeps bookable totals apart from reference fares.
+    const chosen=liveView&&pool.some(checkout)?pool.filter(checkout):pool;
     const cards=live.pick(chosen);
     // The latest rotating check may concern more expensive dates. Keep
     // a previously cheaper receipt visible and put it in the next refresh.

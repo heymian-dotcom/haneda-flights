@@ -88,16 +88,23 @@ test("A date/time request includes no saved work rules and cannot leak into an u
    assert.equal(calls.length,1)
  }finally{globalThis.fetch=before}
 })
-test("Only the relevant last comparison and newer checks lead the background board",()=>{
+test("Every fare from the last 24 hours competes, except one a later check no longer saw",()=>{
  const q=record().rows[0].quote
  const log={began:now-3700000,finished:now-3600000,results:[{date:dates[0],status:{UO:"verified"}}]}
  q.observedAt=log.began+5000
  assert.equal(live.onBoard(q,log,now),true)
- assert.equal(live.onBoard({...q,observedAt:now-6*3600000},log,now),false)
+ // Found by an earlier run or press for other dates.
+ const other={began:now-600000,finished:now-540000,results:[{date:plus(today,40)+"/"+plus(today,44),status:{UO:"verified"}}]}
+ assert.equal(live.onBoard({...q,observedAt:now-6*3600000},other,now),true)
+ assert.equal(live.onBoard({...q,observedAt:now-86399000},other,now),true)
+ assert.equal(live.onBoard({...q,observedAt:now-86400000},other,now),false)
+ assert.equal(live.onBoard({...q,observedAt:now+1000},other,now),false)
  assert.equal(live.onBoard({...q,previousFlight:true},log,now),false)
- assert.equal(live.onBoard(q,log,now+19*3600000),false)
  log.results[0].status.UO="unmatched"
  assert.equal(live.onBoard(q,log,now),false)
+ assert.equal(live.onBoard({...q,observedAt:log.finished+1000},log,now),true)
+ log.results[0].status.UO="timeout"
+ assert.equal(live.onBoard(q,log,now),true)
 })
 test("An updated flight number is shown as a dated service without inventing a return ticket",()=>{
  const leg=record().rows[0].quote.legs[0]

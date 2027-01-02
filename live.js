@@ -279,15 +279,14 @@ window.liveFares=(()=>{
     for(const q of offers)times.set(group(q),Math.max(q.observedAt,times.get(group(q))||0));
     return offers.filter(q=>q.observedAt===times.get(group(q)));
   }
-  // A completed background run and subsequent user checks are comparable.
-  // A failed or much older run cannot make an earlier receipt look current.
+  // Every fare found in the last 24 hours competes, whichever run or press
+  // found it. A later look at the same dates that no longer saw the flight
+  // takes its older fare out. A timeout proves nothing and does not.
   function onBoard(q,log,now=Date.now()){
-    if(!q||q.previousFlight||!Number.isSafeInteger(q.observedAt)||q.observedAt>now)return false;
-    if(now-q.observedAt<900000)return true;
-    if(!log||log.finished>now+30000||now-log.finished>18*3600000)return false;
-    if(q.observedAt>log.finished)return true;
+    if(!q||q.previousFlight||!Number.isSafeInteger(q.observedAt)||q.observedAt>now||now-q.observedAt>=86400000)return false;
     const date=q.legs.map(l=>l.date).join("/");
-    return q.observedAt>=log.began-720000&&log.results.some(r=>r.date===date&&r.status[q.legs[0].op]==="verified");
+    const last=log?.results?.find(r=>r.date===date)?.status[q.legs[0].op];
+    return !(["notListed","unmatched","expired"].includes(last)&&q.observedAt<=log.finished);
   }
   function serviceMap(board,now=Date.now()){
     const today=new Date(now+28800000).toISOString().slice(0,10);
