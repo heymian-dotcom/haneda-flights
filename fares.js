@@ -119,9 +119,9 @@ window.haneda = {
           "arr": "04:15"
         }
       ],
-      "price": 2659,
+      "price": 2605,
       "carryOn": "unknown",
-      "observedAt": 1798865784480,
+      "observedAt": 1798870732737,
       "source": "google",
       "checkedBags": "unknown"
     },
@@ -153,6 +153,31 @@ window.haneda = {
     {
       "legs": [
         {
+          "op": "CX",
+          "number": "CX542",
+          "date": "2027-01-21",
+          "arrive": "2027-01-21",
+          "dep": "16:30",
+          "arr": "21:15"
+        },
+        {
+          "op": "CX",
+          "number": "CX543",
+          "date": "2027-01-26",
+          "arrive": "2027-01-26",
+          "dep": "10:10",
+          "arr": "14:25"
+        }
+      ],
+      "price": 4464,
+      "carryOn": "unknown",
+      "observedAt": 1798870734010,
+      "source": "google",
+      "checkedBags": "unknown"
+    },
+    {
+      "legs": [
+        {
           "op": "JL",
           "number": "JL28",
           "date": "2027-02-28",
@@ -172,6 +197,31 @@ window.haneda = {
       "price": 4567,
       "carryOn": "unknown",
       "observedAt": 1798769174246,
+      "source": "google",
+      "checkedBags": "unknown"
+    },
+    {
+      "legs": [
+        {
+          "op": "JL",
+          "number": "JL26",
+          "date": "2027-01-21",
+          "arrive": "2027-01-21",
+          "dep": "15:35",
+          "arr": "20:25"
+        },
+        {
+          "op": "JL",
+          "number": "JL29",
+          "date": "2027-01-26",
+          "arrive": "2027-01-26",
+          "dep": "09:35",
+          "arr": "13:50"
+        }
+      ],
+      "price": 4567,
+      "carryOn": "unknown",
+      "observedAt": 1798870735305,
       "source": "google",
       "checkedBags": "unknown"
     },
@@ -222,6 +272,31 @@ window.haneda = {
       "price": 5103,
       "carryOn": "unknown",
       "observedAt": 1798769178020,
+      "source": "google",
+      "checkedBags": "unknown"
+    },
+    {
+      "legs": [
+        {
+          "op": "NH",
+          "number": "NH814",
+          "date": "2027-01-21",
+          "arrive": "2027-01-21",
+          "dep": "00:15",
+          "arr": "05:00"
+        },
+        {
+          "op": "NH",
+          "number": "NH813",
+          "date": "2027-01-26",
+          "arrive": "2027-01-26",
+          "dep": "01:45",
+          "arr": "05:45"
+        }
+      ],
+      "price": 5103,
+      "carryOn": "unknown",
+      "observedAt": 1798870736334,
       "source": "google",
       "checkedBags": "unknown"
     },
